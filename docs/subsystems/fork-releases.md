@@ -69,6 +69,8 @@ the existing idle restart path.
 
 The manual `Fork CI` input `ui_only` diagnoses the update and Library pages.
 Publication leaves it false and requires every backend and browser check.
+Page suites run on separate workers and each runs one browser test file at
+a time; the source commit is still the publisher's exact `source_ref`.
 
 `TestForkBuild*` in
 [`fork_channel_test.go`](../../internal/update/fork_channel_test.go) checks

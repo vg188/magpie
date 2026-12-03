@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
     inputs:
+      source_ref:
+        description: 'Exact source commit to check (empty uses this branch commit)'
+        type: string
+        default: ''
       ui_only:
         description: 'Diagnose the update and Library pages without rerunning backend suites'
         type: boolean
@@ -237,13 +241,14 @@ jobs:
           -run '^(TestCustomRetry|TestPassErrors|TestForkBuild)'
 
   ui:
-    name: Provider editor (${{ matrix.browser }})
+    name: Pages (${{ matrix.browser }}, ${{ matrix.suite }})
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
+        suite: ${{ inputs.ui_only && fromJSON('["updates","upstream"]') || fromJSON('["policy","updates","upstream"]') }}
     env:
       NODE_PATH: ${{ github.workspace }}/.github/ui-preview/node_modules
       BROWSER: ${{ matrix.browser }}
@@ -265,34 +270,38 @@ jobs:
           npm install --prefix .github/ui-preview --ignore-scripts --no-audit --no-fund
           .github/ui-preview/node_modules/.bin/playwright install --with-deps chromium webkit
       - name: Real-page editor regressions (all five languages, wide and narrow)
-        timeout-minutes: 20
+        timeout-minutes: 30
         env:
           UI_ONLY: ${{ inputs.ui_only }}
+          UI_SUITE: ${{ matrix.suite }}
         run: |
           set -euo pipefail
-          files=(
-            internal/gui/tests/settings-update-source.test.cjs
-            internal/gui/tests/update-mirror.test.cjs
-            internal/gui/tests/library-chosen-agents.test.cjs
-          )
-          if [[ "$UI_ONLY" != true ]]; then
-            files+=(
+          case "$UI_SUITE" in
+            updates) files=(
+              internal/gui/tests/settings-update-source.test.cjs
+              internal/gui/tests/update-mirror.test.cjs
+            ) ;;
+            policy) files=(
               internal/gui/tests/provider-pass-errors.test.cjs
               internal/gui/tests/provider-draft-picks.test.cjs
               internal/gui/tests/provider-detect-draft.test.cjs
+            ) ;;
+            upstream) files=(internal/gui/tests/library-chosen-agents.test.cjs)
+            if [[ "$UI_ONLY" != true ]]; then files+=(
               internal/gui/tests/agy-unleveled.test.cjs
               internal/gui/tests/codex-model-order.test.cjs
               internal/gui/tests/gateway-key-remote-accounts.test.cjs
               internal/gui/tests/library-pick-scroll.test.cjs
               internal/gui/tests/market-translate.test.cjs
               internal/gui/tests/routing-cline-route.test.cjs
-            )
-          fi
-          node --test "${files[@]}"
+            ); fi ;;
+            *) echo 'Unknown page suite'; exit 1 ;;
+          esac
+          node --test --test-concurrency=1 "${files[@]}"
       - name: Upload visual verification
         if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
-          name: retry-ui-${{ matrix.browser }}
+          name: retry-ui-${{ matrix.browser }}-${{ matrix.suite }}
           path: ${{ runner.temp }}/retry-ui
           if-no-files-found: warn

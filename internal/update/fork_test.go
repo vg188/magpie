@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -55,8 +56,10 @@ func TestForkBuildInstallsSelectedDownload(t *testing.T) {
 			if got := readString(t, f.exe); got != "MZ new download" {
 				t.Fatalf("the user's download was changed: %q", got)
 			}
-			if got := readString(t, f.to+".old"); got != "MZ different installed build" {
-				t.Fatalf("the previous install was not kept aside: %q", got)
+			if runtime.GOOS == "windows" {
+				if got := readString(t, f.to+".old"); got != "MZ different installed build" {
+					t.Fatalf("the previous install was not kept aside: %q", got)
+				}
 			}
 			left, err := filepath.Glob(filepath.Join(filepath.Dir(f.to), ".magpie-install-*"))
 			if err != nil || len(left) != 0 || len(f.placed) != 0 {

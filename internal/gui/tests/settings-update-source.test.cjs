@@ -148,10 +148,15 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   for (const lang of Object.keys(labels)) {
-    test(`${engine} ${lang}: a fork names its own update branch even with an old site preference`, async (t) => {
-      const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
-      t.after(() => browser.close());
-      const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, reducedMotion: "reduce" });
+    for (const width of [1100, 420]) {
+      test(`${engine} ${lang} ${width}px: a fork names its own update branch even with an old site preference`, async (t) => {
+        const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+        t.after(() => browser.close());
+        const page = await browser.newPage({ viewport: { width, height: 760 }, reducedMotion: "reduce" });
+        await page.addInitScript(() => {
+          window.openedUpdateSources = [];
+          window.open = (...args) => { window.openedUpdateSources.push(args); return null; };
+        });
       page.setDefaultTimeout(10000);
       page.setDefaultNavigationTimeout(60000);
       const posts = [], opens = [], errors = [];
@@ -174,13 +179,18 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.mouse.wheel(0, 180);
         await page.waitForTimeout(16);
       }
-      const opened = page.waitForResponse((r) => r.url().endsWith("/api/open"));
+      if (process.env.ARTIFACT_DIR) {
+        await fs.mkdir(process.env.ARTIFACT_DIR, { recursive: true });
+        await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `fork-source-${engine}-${lang}-${width}.png`) });
+      }
       await pick.click();
-      await opened;
-      assert.deepEqual(opens, [{ url: "https://github.com/vg188/magpie-releases/tree/updates" }]);
+      await page.waitForFunction(() => window.openedUpdateSources.length === 1);
+      assert.deepEqual(await page.evaluate(() => window.openedUpdateSources), [["https://github.com/vg188/magpie-releases/tree/updates", "_blank", "noopener"]]);
+      assert.deepEqual(opens, []);
       assert.equal(posts.length, 0);
       assert.equal(await page.locator(".proto-menu").count(), 0);
       assert.deepEqual(errors, []);
     });
+    }
   }
 }

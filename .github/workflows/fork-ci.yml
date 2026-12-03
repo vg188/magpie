@@ -88,14 +88,19 @@ jobs:
           go test -p 2 -tags nogui -count=1 -timeout 30m
           ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update
           -run '^(TestCustomRetry|TestPassErrors|TestPassesErrors|TestErrorsCLI|TestCoreScriptBudget|TestForkBuild)'
-      - name: Provider, API, CLI and updater regression suites
+      - name: Provider, API, CLI, sync and updater regression suites
+        if: runner.os == 'Linux'
         timeout-minutes: 50
         run: >-
           go test -p 2 -tags nogui -count=1 -timeout 45m
-          ./internal/provider ./internal/gui ./internal/cli ./internal/update
+          ./internal/provider ./internal/gui ./internal/cli ./internal/update ./internal/davsync
+      - name: Compile the Windows regression tree (upstream convention)
+        if: runner.os == 'Windows'
+        timeout-minutes: 20
+        run: go test -p 2 -tags nogui -run '^$' ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update ./internal/davsync
       - name: Vet changed subsystems
         timeout-minutes: 20
-        run: go vet -p 2 -tags nogui ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update
+        run: go vet -p 2 -tags nogui ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update ./internal/davsync
 
   race:
     name: Custom policy race checks

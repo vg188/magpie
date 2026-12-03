@@ -4,6 +4,8 @@
 
 The provider editor offers a third Errors choice, Custom strategy, for the same API-key providers as Pass through. [`passerrors.js`](../../internal/gui/assets/passerrors.js) loads [`retryrules.js`](../../internal/gui/assets/retryrules.js) only for that mode. Rule edits stay in the provider draft until Save; the provider JSON/save API exposes and preserves `errorMode` and `retryPolicy`. See [custom retry policies](../custom-retry-policy.md) for matching, validation, compatibility and cloud verification.
 
+On Windows, a download stamped with `update.ForkRepository` replaces a different installed binary through [`settle`](../../internal/update/install.go), even if its independent resource version is lower than or equal to the installed one. It keeps the previous executable aside and preserves the existing install location, configuration and WebView profile. An identical binary is opened without rewriting it. Portable mode, a declined install and `MAGPIE_NO_INSTALL=1` retain their existing behavior. Unmarked official builds keep the usual numeric version check. `TestForkBuildInstallsSelectedDownload` and `TestForkBuildKeepsAnIdenticalInstall` in [`fork_test.go`](../../internal/update/fork_test.go) cover the boundary; Fork CI runs the updater suite and a check with the fix removed on Windows.
+
 The desktop app has a tray (menu bar) icon whose click drops a compact
 panel, and a regular window. Both show one small web UI served from
 embedded assets. The page talks to Go over a JSON API on the same handler,

@@ -330,13 +330,15 @@ func settle(exe string) (string, error) {
 		return to, nil
 	}
 	mine, theirs := fileVersion(exe), fileVersion(to)
-	if mine == 0 || theirs == 0 || mine <= theirs {
+	if ForkRepository == "" && (mine == 0 || theirs == 0 || mine <= theirs) {
 		// the installed copy is as new or newer, or it can't be told:
 		// that one is kept, and updates itself
 		return to, nil
 	}
-	// a newer version, downloaded again: it goes in place of the
-	// installed one, as an update would
+	// A fork download is the user's choice of build: its independent
+	// version can't be ordered against the official release sequence.
+	// It replaces a different installed copy even with a lower or equal
+	// resource version. Official downloads still take only a newer one.
 	staged, err := copyBeside(exe, to)
 	if err != nil {
 		return "", err

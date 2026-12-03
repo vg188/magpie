@@ -124,11 +124,13 @@ API key 供应商的 **Advanced → Errors → Custom strategy（自定义策略
 
 1. 推送修改后，**Fork CI** 在 Linux 和 Windows 执行新策略与旧模式测试，并在 Linux 执行供应商/API/CLI/同步/更新器完整回归及竞态检查；Windows 的既有完整测试树按官方做法只编译。浏览器测试覆盖 Chromium / WebKit、五语言和宽/窄窗口。
 2. 格式检查若失败，下载 `cloud-gofmt-patch` 产物并应用其中的 `gofmt.patch`，无需本地运行 Go 工具链。
-3. 推送 `build/...` 预览分支会自动运行 **Fork Release**，只上传默认版本的构建产物，不创建标签或发布版本。在 **Fork Release** 中也可手动输入版本（例如 `0.1.0-vg188.retry.1`）；默认只上传产物，开启 `publish` 才发布预发布版本。也可在 CI 通过后推送 `fork-v...` 标签。
+3. 推送 `build/...` 预览分支会自动运行 **Fork Release**，只上传默认版本的构建产物，不创建标签或发布版本。在 **Fork Release** 中也可手动输入版本（例如 `0.1.0-vg188.retry.2`）；默认只上传产物，开启 `publish` 才发布预发布版本。也可在 CI 通过后推送 `fork-v...` 标签。
 4. 发布工作流先复用 Fork CI，全部通过才调用官方 Makefile 的打包目标，构建 Windows、Linux、macOS 桌面包和各平台 CLI。
 5. 完整产物包含 `SHA256SUMS` 和 `BUILD-INFO.txt`，发布于本 Fork，不使用官方签名密钥或 `RELEASES_REPO_TOKEN`。原有官方发布、镜像发布和笔记镜像工作流仅在官方仓库运行，避免本 Fork 意外触发官方发布或额外的容器发布。
 
 macOS 包使用 ad-hoc 签名，**没有 Apple 公证**，不是官方安装包。Fork 工作流通过构建参数写入 `update.ForkRepository`，禁用官方自动更新，防止官方版本覆盖自定义功能；从本 Fork Releases 手动更新。普通官方构建没有这个标记，原有签名验证和更新流程完全保留。
+
+Windows 定制版的版本号独立于官方版本。`0.1.0-vg188.retry.1` 的旧安装逻辑会把已安装的官方 `0.1.5465` 当成更新的版本，双击后打开官方副本，因而仍然只有两个错误选项。从 `0.1.0-vg188.retry.2` 开始，带 Fork 标记的下载包按用户选择替换不同的安装副本，不再比较两套版本号；重复打开相同文件不重写安装。手动打开较旧的 Fork 下载包也会安装该包。安装保留原程序备份、供应商配置、安装目录及 WebView 数据。首次切换前退出旧版 Magpie，随后运行下载的桌面版；关闭窗口仍可能留下托盘进程。便携模式和用户取消安装的选择仍然有效。
 
 工作流：
 

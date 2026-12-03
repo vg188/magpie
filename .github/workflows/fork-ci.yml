@@ -118,6 +118,33 @@ jobs:
         run: >-
           go test -p 2 -tags nogui -count=1 -timeout 45m
           ./internal/provider ./internal/gui ./internal/cli ./internal/update ./internal/davsync
+      - name: Windows installer and updater regression suite
+        if: runner.os == 'Windows'
+        timeout-minutes: 25
+        run: go test -p 2 -tags nogui -count=1 -timeout 20m ./internal/update
+      - name: Prove the fork installer guard detects an official build reopening
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          cp internal/update/install.go "$RUNNER_TEMP/fork-install.go"
+          trap 'cp "$RUNNER_TEMP/fork-install.go" internal/update/install.go' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('internal/update/install.go')
+          text = p.read_text()
+          fixed = 'if ForkRepository == "" && (mine == 0 || theirs == 0 || mine <= theirs) {'
+          assert text.count(fixed) == 1
+          p.write_text(text.replace(fixed, 'if mine == 0 || theirs == 0 || mine <= theirs {'))
+          PY
+          if go test -p 2 -tags nogui -count=1 -timeout 10m ./internal/update \
+            -run '^TestForkBuildInstallsSelectedDownload$' > "$RUNNER_TEMP/fork-install-negative.log" 2>&1; then
+            cat "$RUNNER_TEMP/fork-install-negative.log"
+            echo 'Fork installer regression unexpectedly passed without the fix'
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/fork-install-negative.log"
+          grep -q 'FAIL: TestForkBuildInstallsSelectedDownload' "$RUNNER_TEMP/fork-install-negative.log"
+          grep -q 'selected fork was not installed' "$RUNNER_TEMP/fork-install-negative.log"
       - name: Compile the Windows regression tree (upstream convention)
         if: runner.os == 'Windows'
         timeout-minutes: 20

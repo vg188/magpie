@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Fork version without fork-v prefix (e.g. 0.1.0-vg188.retry.1)'
+        description: 'Fork version without fork-v prefix (e.g. 0.1.0-vg188.retry.2)'
         required: true
-        default: '0.1.0-vg188.retry.1'
+        default: '0.1.0-vg188.retry.2'
         type: string
       publish:
         description: 'Publish a prerelease after checks and all builds pass'
@@ -44,7 +44,7 @@ jobs:
             VERSION="${GITHUB_REF_NAME#fork-v}"
             PUBLISH=true
           else
-            VERSION="${INPUT_VERSION:-0.1.0-vg188.retry.1}"
+            VERSION="${INPUT_VERSION:-0.1.0-vg188.retry.2}"
             PUBLISH="${INPUT_PUBLISH:-false}"
           fi
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] || { echo 'Invalid fork version'; exit 1; }

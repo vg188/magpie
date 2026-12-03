@@ -174,6 +174,9 @@ func customErrorTo(w http.ResponseWriter, kept *keptAlive, from provider.Protoco
 		sw := newSSEWriter(w)
 		sw.begun = true
 		ev := Event{Kind: KError, Status: status, Text: msg}
+		// Reuse the stream encoders' explicit error metadata, so the
+		// configured type survives keepalives as it does an HTTP error.
+		ev.Said, _ = json.Marshal(map[string]any{"error": map[string]string{"type": typ}})
 		if len(d.codes) > 0 {
 			ev.Code = d.codes[0]
 		}

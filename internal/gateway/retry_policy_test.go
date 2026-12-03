@@ -266,3 +266,47 @@ func TestCustomRetryCountsEarlierAttemptsAndResponseCodes(t *testing.T) {
 		t.Fatalf("earlier attempt or numeric Responses code lost: %+v", d)
 	}
 }
+
+func TestCustomRetryForwardingAfterKeepalive(t *testing.T) {
+	for _, proto := range []provider.Protocol{provider.Chat, provider.Anthropic, provider.Responses, provider.Gemini} {
+		t.Run(string(proto), func(t *testing.T) {
+			w := httptest.NewRecorder()
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.WriteHeader(http.StatusOK)
+			w.WriteString(": keepalive\n\n")
+			h := newHoldWriter(w, true)
+			h.status = http.StatusBadGateway
+			h.held.WriteString(`{"error":{"code":"busy_now","message":"busy"}}`)
+			p := provider.Provider{Name: "Relay"}
+			d := customDecision{message: "busy", codes: []string{"busy_now"}, attempt: 3, retries: 2,
+				response: &provider.RetryResponse{Status: http.StatusServiceUnavailable, Type: "user_retry_exhausted",
+					Message: "{provider}/{model} after {attempt} attempts: {message}"}}
+			status, _, typ := customErrorTo(w, &keptAlive{sent: true, model: "relay/m", proto: proto}, proto, p, "m", h, http.StatusBadGateway, d)
+			var payload string
+			for line := range strings.SplitSeq(w.Body.String(), "\n") {
+				if data, ok := strings.CutPrefix(line, "data:"); ok {
+					data = strings.TrimSpace(data)
+					if gjson.Get(data, "error").Exists() || gjson.Get(data, "response.error").Exists() {
+						payload = data
+					}
+				}
+			}
+			errPath := "error"
+			if proto == provider.Responses {
+				errPath = "response.error"
+			}
+			if status != http.StatusServiceUnavailable || w.Code != http.StatusOK || typ != "user_retry_exhausted" ||
+				!strings.HasPrefix(w.Body.String(), ": keepalive\n\n") ||
+				gjson.Get(payload, errPath+".message").String() != "Relay/m after 3 attempts: busy" {
+				t.Fatalf("custom forwarding after keepalive: status %d, type %s, body %s", status, typ, w.Body)
+			}
+			if proto == provider.Gemini {
+				if gjson.Get(payload, "error.code").Int() != http.StatusServiceUnavailable || gjson.Get(payload, "error.status").String() != "UNAVAILABLE" {
+					t.Fatalf("custom forwarding changed Gemini's error shape: %s", payload)
+				}
+			} else if gjson.Get(payload, errPath+".type").String() != "user_retry_exhausted" || gjson.Get(payload, errPath+".code").String() != "busy_now" {
+				t.Fatalf("custom forwarding lost its configured type or vendor code: %s", payload)
+			}
+		})
+	}
+}

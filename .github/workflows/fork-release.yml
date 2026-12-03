@@ -2,6 +2,7 @@ name: Fork Release
 
 on:
   push:
+    branches: ['build/**']
     tags: ['fork-v*']
   workflow_dispatch:
     inputs:
@@ -43,7 +44,7 @@ jobs:
             VERSION="${GITHUB_REF_NAME#fork-v}"
             PUBLISH=true
           else
-            VERSION="$INPUT_VERSION"
+            VERSION="${INPUT_VERSION:-0.1.0-vg188.retry.1}"
             PUBLISH="${INPUT_PUBLISH:-false}"
           fi
           [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] || { echo 'Invalid fork version'; exit 1; }

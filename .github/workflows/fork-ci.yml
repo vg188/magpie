@@ -88,6 +88,30 @@ jobs:
           go test -p 2 -tags nogui -count=1 -timeout 30m
           ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update
           -run '^(TestCustomRetry|TestPassErrors|TestPassesErrors|TestErrorsCLI|TestCoreScriptBudget|TestForkBuild)'
+      - name: Prove the SSE forwarding guard detects the original bug
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: |
+          set -euo pipefail
+          cp internal/gateway/retry_policy.go "$RUNNER_TEMP/retry_policy.go"
+          trap 'cp "$RUNNER_TEMP/retry_policy.go" internal/gateway/retry_policy.go' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('internal/gateway/retry_policy.go')
+          text = p.read_text()
+          missing = '\t\tev.Said, _ = json.Marshal(map[string]any{"error": map[string]string{"type": typ}})\n'
+          assert text.count(missing) == 1
+          p.write_text(text.replace(missing, ''))
+          PY
+          if go test -p 2 -tags nogui -count=1 -timeout 10m ./internal/gateway \
+            -run '^TestCustomRetryForwardingAfterKeepalive$' > "$RUNNER_TEMP/forwarding-negative.log" 2>&1; then
+            cat "$RUNNER_TEMP/forwarding-negative.log"
+            echo 'Regression guard unexpectedly passed without the fix'
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/forwarding-negative.log"
+          grep -q 'FAIL: TestCustomRetryForwardingAfterKeepalive' "$RUNNER_TEMP/forwarding-negative.log"
+          grep -q 'custom forwarding lost its configured type' "$RUNNER_TEMP/forwarding-negative.log"
       - name: Provider, API, CLI, sync and updater regression suites
         if: runner.os == 'Linux'
         timeout-minutes: 50

@@ -60,6 +60,8 @@ API key 供应商的 **Advanced → Errors → Custom strategy（自定义策略
 - 未命中规则可选择“原样转发”或使用 magpie 网关的内置重试/回退。执行过自定义重试后，新的未匹配错误直接转发，避免再次启动另一套预算。
 - agent 取消请求、到达自身截止时间，或已向 agent 输出响应内容时，不会重放请求。等待期间可以发送 SSE 保活，最终错误仍按同一流的协议返回。
 
+流式保活发送之后，HTTP 状态已经是 `200`，最终错误在同一 SSE 流中返回；用户设置的消息、错误类型和供应商错误码仍保留。Gemini 使用自己的 `code` / `status` 协议字段，错误类型由最终状态码映射，而不是添加不受支持的 `type` 字段。
+
 低层自动错误修正不会与自定义模式叠加。magpie 为修复自己生成的供应商文件引用或请求状态而做的恢复，仍保留原有逻辑。
 
 ## 自定义转发内容
@@ -122,7 +124,7 @@ API key 供应商的 **Advanced → Errors → Custom strategy（自定义策略
 
 1. 推送修改后，**Fork CI** 在 Linux 和 Windows 执行新策略与旧模式测试，并在 Linux 执行供应商/API/CLI/同步/更新器完整回归及竞态检查；Windows 的既有完整测试树按官方做法只编译。浏览器测试覆盖 Chromium / WebKit、五语言和宽/窄窗口。
 2. 格式检查若失败，下载 `cloud-gofmt-patch` 产物并应用其中的 `gofmt.patch`，无需本地运行 Go 工具链。
-3. 在 **Fork Release** 中输入版本（例如 `0.1.0-vg188.retry.1`）；默认只上传产物，开启 `publish` 才发布预发布版本。也可在 CI 通过后推送 `fork-v...` 标签。
+3. 推送 `build/...` 预览分支会自动运行 **Fork Release**，只上传默认版本的构建产物，不创建标签或发布版本。在 **Fork Release** 中也可手动输入版本（例如 `0.1.0-vg188.retry.1`）；默认只上传产物，开启 `publish` 才发布预发布版本。也可在 CI 通过后推送 `fork-v...` 标签。
 4. 发布工作流先复用 Fork CI，全部通过才调用官方 Makefile 的打包目标，构建 Windows、Linux、macOS 桌面包和各平台 CLI。
 5. 完整产物包含 `SHA256SUMS` 和 `BUILD-INFO.txt`，发布于本 Fork，不使用官方签名密钥或 `RELEASES_REPO_TOKEN`。原有官方发布、镜像发布和笔记镜像工作流仅在官方仓库运行，避免本 Fork 意外触发官方发布或额外的容器发布。
 

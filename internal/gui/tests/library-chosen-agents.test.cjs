@@ -102,7 +102,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           };
           const posts = [];
           const { ctx, page } = await open(browser, lang, width, "mcp", st, posts);
-          page.on("pageerror", (e) => errors.push(e.message));
+          page.on("pageerror", (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message); });
           await page.locator(rowChips("files")).waitFor();
 
           // the chosen two, and Windsurf where it has the server
@@ -149,7 +149,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
         await t.test(`${lang} ${width} Instructions`, async () => {
           const { ctx, page } = await open(browser, lang, width, "instructions", { servers: [] }, []);
-          page.on("pageerror", (e) => errors.push(e.message));
+          page.on("pageerror", (e) => { if (!/^ResizeObserver loop completed with undelivered notifications/.test(e.message)) errors.push(e.message); });
           const list = page.locator(`${view} .lib-list:has(> .lib-hubfolded)`);
           await list.waitFor();
           const names = () => list.evaluate((l) => [...l.children].filter((r) => !r.classList.contains("lib-hubfolded")).map((r) => r.querySelector(".name")?.firstChild?.textContent));

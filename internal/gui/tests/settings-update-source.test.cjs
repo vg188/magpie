@@ -157,40 +157,40 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           window.openedUpdateSources = [];
           window.open = (...args) => { window.openedUpdateSources.push(args); return null; };
         });
-      page.setDefaultTimeout(10000);
-      page.setDefaultNavigationTimeout(60000);
-      const posts = [], opens = [], errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
-      await page.route("**/*", server(lang, posts, {
-        updateSource: "site",
-        updateFork: { repository: "vg188/magpie-releases", branch: "updates" },
-      }, opens));
-      await page.goto("http://magpie.test/?view=settings&tab=about");
-      const pick = page.locator("#updateSourcePick");
-      await page.waitForFunction(() => document.querySelector("#updateSourcePick")?.textContent.includes("vg188/magpie-releases"));
-      assert.equal(await pick.textContent(), "vg188/magpie-releases · updates");
-      assert(!(await page.locator(".update-mirror-row").textContent()).includes("usemagpie.ai"));
-      assert(!(await pick.getAttribute("title")).includes("{repository}"));
-      const row = page.locator("#updateSourceRow");
-      await page.locator("#view-settings").hover();
-      for (let i = 0; i < 40; i++) {
-        const box = await row.boundingBox(), v = await page.locator("#view-settings").boundingBox();
-        if (box.y >= v.y + 4 && box.y + box.height <= v.y + v.height - 4) break;
-        await page.mouse.wheel(0, 180);
-        await page.waitForTimeout(16);
-      }
-      if (process.env.ARTIFACT_DIR) {
-        await fs.mkdir(process.env.ARTIFACT_DIR, { recursive: true });
-        await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `fork-source-${engine}-${lang}-${width}.png`) });
-      }
-      await pick.click();
-      await page.waitForFunction(() => window.openedUpdateSources.length === 1);
-      assert.deepEqual(await page.evaluate(() => window.openedUpdateSources), [["https://github.com/vg188/magpie-releases/tree/updates", "_blank", "noopener"]]);
-      assert.deepEqual(opens, []);
-      assert.equal(posts.length, 0);
-      assert.equal(await page.locator(".proto-menu").count(), 0);
-      assert.deepEqual(errors, []);
-    });
+        page.setDefaultTimeout(10000);
+        page.setDefaultNavigationTimeout(60000);
+        const posts = [], opens = [], errors = [];
+        page.on("pageerror", (e) => errors.push(e.message));
+        await page.route("**/*", server(lang, posts, {
+          updateSource: "site",
+          updateFork: { repository: "vg188/magpie-releases", branch: "updates" },
+        }, opens));
+        await page.goto("http://magpie.test/?view=settings&tab=about");
+        const pick = page.locator("#updateSourcePick");
+        await page.waitForFunction(() => document.querySelector("#updateSourcePick")?.textContent.includes("vg188/magpie-releases"));
+        assert.equal(await pick.textContent(), "vg188/magpie-releases · updates");
+        assert(!(await page.locator(".update-mirror-row").textContent()).includes("usemagpie.ai"));
+        assert(!(await pick.getAttribute("title")).includes("{repository}"));
+        const row = page.locator("#updateSourceRow");
+        await page.locator("#view-settings").hover();
+        for (let i = 0; i < 40; i++) {
+          const box = await row.boundingBox(), v = await page.locator("#view-settings").boundingBox();
+          if (box.y >= v.y + 4 && box.y + box.height <= v.y + v.height - 4) break;
+          await page.mouse.wheel(0, 180);
+          await page.waitForTimeout(16);
+        }
+        if (process.env.ARTIFACT_DIR) {
+          await fs.mkdir(process.env.ARTIFACT_DIR, { recursive: true });
+          await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `fork-source-${engine}-${lang}-${width}.png`) });
+        }
+        await pick.click();
+        await page.waitForFunction(() => window.openedUpdateSources.length === 1);
+        assert.deepEqual(await page.evaluate(() => window.openedUpdateSources), [["https://github.com/vg188/magpie-releases/tree/updates", "_blank", "noopener"]]);
+        assert.deepEqual(opens, []);
+        assert.equal(posts.length, 0);
+        assert.equal(await page.locator(".proto-menu").count(), 0);
+        assert.deepEqual(errors, []);
+      });
     }
   }
 }

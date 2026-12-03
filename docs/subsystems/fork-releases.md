@@ -52,6 +52,19 @@ A complete release has 18 files, including `BUILD-INFO.txt`, checksums
 and signature. macOS packages have an intact ad-hoc signature and no
 Apple notarization; Windows has no Authenticode certificate.
 
+Release tags belong to the independent publisher's `main`. Signed build
+information records the exact application source, while provenance and
+release notes identify the workflow commit that actually ran. The publisher
+targets `main` when creating a new release, so a branch advancing during
+the build does not require extra workflow-write privileges for an old target.
+
+Publication recovery can reuse an earlier signed bundle only after all
+backend, browser, platform and Windows smoke jobs in its completed run
+passed. It verifies every file against the original signature and binds
+the signed build information to the requested source, version and run.
+Verification failures, missing jobs, later failed attempts and altered
+payloads are refused; a new build remains the default.
+
 Only after every file is public does the publisher update its `updates`
 branch. Failed builds or signatures leave its previous state. Versions
 use semver ordering, so a late older release cannot replace the newest

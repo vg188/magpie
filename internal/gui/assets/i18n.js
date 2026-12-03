@@ -4,6 +4,7 @@
 // works. {name} slots are filled by t(str, vars).
 const I18N = {
   zh: {
+    "Updates come from {repository}, branch {branch}; downloads use this fork's signed checksums.": "更新来自 {repository} 的 {branch} 分支，下载文件使用此定制版的签名校验和。",
     // Provider-specific custom retry policies.
     "Custom strategy": "自定义策略",
     "The retry editor is loading. Wait a moment before saving.": "重试编辑器正在加载，请稍后再保存。",
@@ -6093,6 +6094,7 @@ const I18N = {
     "taken out of this agent's model list": "已从这个 Agent 的模型列表中移除",
   },
   "zh-TW": {
+    "Updates come from {repository}, branch {branch}; downloads use this fork's signed checksums.": "更新來自 {repository} 的 {branch} 分支，下載檔案使用此自訂版的簽名校驗和。",
     // Provider-specific custom retry policies.
     "Custom strategy": "自訂策略",
     "The retry editor is loading. Wait a moment before saving.": "重試編輯器正在載入，請稍後再儲存。",
@@ -12166,6 +12168,7 @@ const I18N = {
     "taken out of this agent's model list": "已從這個 Agent 的模型列表中移除",
   },
   ja: {
+    "Updates come from {repository}, branch {branch}; downloads use this fork's signed checksums.": "更新は {repository} の {branch} ブランチから取得し、このフォークの署名付きチェックサムで検証します。",
     // Provider-specific custom retry policies.
     "Custom strategy": "カスタム戦略",
     "The retry editor is loading. Wait a moment before saving.": "再試行エディターを読み込み中です。少し待ってから保存してください。",
@@ -18241,6 +18244,7 @@ const I18N = {
     "taken out of this agent's model list": "このエージェントのモデル一覧から外されています",
   },
   de: {
+    "Updates come from {repository}, branch {branch}; downloads use this fork's signed checksums.": "Updates kommen aus dem Branch {branch} von {repository}; Downloads werden mit den signierten Prüfsummen dieses Forks geprüft.",
     // Provider-specific custom retry policies.
     "Custom strategy": "Benutzerdefinierte Strategie",
     "The retry editor is loading. Wait a moment before saving.": "Der Wiederholungseditor lädt. Bitte vor dem Speichern kurz warten.",

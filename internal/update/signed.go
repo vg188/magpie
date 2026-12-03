@@ -45,6 +45,9 @@ type Signed struct {
 // testing, lifts the requirement (that server can't sign with our key); a
 // signature it does give is still checked.
 func signedRequired(version string) bool {
+	if ForkRepository != "" {
+		return true // an independent feed can never lift its own signature requirement
+	}
 	if os.Getenv("MAGPIE_UPDATE_FEED") != "" {
 		return false
 	}
@@ -62,7 +65,11 @@ func (rel *Release) verify() error {
 		}
 		return nil
 	}
-	pub, err := base64.StdEncoding.DecodeString(signingKey)
+	key := signingKey
+	if ForkRepository != "" {
+		key = ForkSigningKey
+	}
+	pub, err := base64.StdEncoding.DecodeString(key)
 	if err != nil || len(pub) != ed25519.PublicKeySize {
 		return errors.New("update signing key is not valid")
 	}

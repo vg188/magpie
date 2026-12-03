@@ -1,0 +1,80 @@
+# Fork releases and updates
+
+The `vg188/magpie` fork keeps application source here and publishes builds
+in `vg188/magpie-releases`. The release repository owns its workflow,
+independent Ed25519 signing secret, attestations and the `updates` branch.
+It does not use official feeds, signing keys or channel picks.
+
+## Runtime and configuration
+
+The publisher stamps `ForkRepository`, `ForkReleaseRepository`,
+`ForkSigningKey` and `ForkUpdateBranch` in
+[`fork.go`](../../internal/update/fork.go). The checked-in public key,
+[`update-key.pub`](../../build/fork/update-key.pub), must equal the release
+configuration's public key before a build is made. Private signing
+material is never in source or in the application.
+
+[`latestInBuild`](../../internal/update/update.go) routes marked builds
+to `latest.json`, `stable.json` or `daily.json` on the independent branch.
+[`NotesFeed` and `askNotes`](../../internal/update/notes.go) read its
+`notes.json`; [`ReleasePage`](../../internal/update/notes.go) names the
+independent release. A read failure remains an update error. Existing
+site-only preferences cannot direct the fork to the official channel:
+[`Source`](../../internal/update/source.go) uses GitHub for its own
+assets and attestations.
+
+Every fork update requires a signature, including a lower numeric
+version or an explicit test feed. [`Release.verify`](../../internal/update/signed.go)
+uses the fork's public key and binds the version and hashes to the
+checksum list. [`attestationIdentity` and `fetchAttestations`](../../internal/update/attest.go)
+use the independent repository's `release.yml` identity. Unmarked
+official builds retain their existing signing and update behavior.
+
+[`settingsState`](../../internal/gui/api.go) exposes immutable `updateFork`
+build metadata. [`updatesource.js`](../../internal/gui/assets/updatesource.js)
+shows the repository and branch in Settings and keeps mirror advice on
+the fork's GitHub source. CLI advice uses
+[`DownloadSite`](../../internal/update/fork.go).
+
+## Publication and state transitions
+
+[`Fork Release`](../../.github/workflows/fork-release.yml) dispatches an
+exact SHA to the independent publisher. Its
+[`release.yml`](https://github.com/vg188/magpie-releases/blob/main/.github/workflows/release.yml)
+runs [`Fork CI`](../../.github/workflows/fork-ci.yml) against that SHA,
+including the full Linux suite, Windows updater suite, race checks and
+both browser engines. All compilation runs in GitHub Actions. Only
+passing builds whose source SHA is contained in source `main` publish.
+
+The publisher builds both desktop architectures and seven CLI targets,
+checks the Windows desktop, signs checksums and adds GitHub provenance.
+A complete release has 18 files, including `BUILD-INFO.txt`, checksums
+and signature. macOS packages have an intact ad-hoc signature and no
+Apple notarization; Windows has no Authenticode certificate.
+
+Only after every file is public does the publisher update its `updates`
+branch. Failed builds or signatures leave its previous state. Versions
+use semver ordering, so a late older release cannot replace the newest
+feed. Stable uses Monday's UTC cutoff minus three days, Daily the latest
+20:00 UTC cutoff. The first release initializes all picks; urgent
+releases advance them. Hourly refresh uses verified manifests only.
+
+Upgrading the previous manually updated fork requires one desktop
+installation. Windows [`settle`](../../internal/update/install.go) installs
+the selected fork even with a higher official resource version, retaining
+the install directory and provider data. A running predecessor follows
+the existing idle restart path.
+
+## Verification
+
+`TestForkBuild*` in
+[`fork_channel_test.go`](../../internal/update/fork_channel_test.go) checks
+branch ownership, channels, notes, mandatory signatures, version replay
+and provenance with fake servers. Installer regressions are in
+[`fork_test.go`](../../internal/update/fork_test.go).
+[`settings-update-source.test.cjs`](../../internal/gui/tests/settings-update-source.test.cjs)
+checks the fork branch in five languages and both engines. Release Python
+regressions cover late publication, cutoffs, initialization, urgent picks,
+missing builds, signature tampering and version replay. The built CLI
+checks the published default feed before the release
+workflow completes.

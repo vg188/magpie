@@ -6,6 +6,16 @@
 window.updateSourcePick = function updateSourcePick(s, keep) {
   const names = { "": "Automatic", site: "usemagpie.ai only", github: "GitHub only" };
   const b = $("#updateSourcePick");
+  if (s.updateFork) {
+    const f = s.updateFork;
+    b.removeAttribute("aria-haspopup");
+    b.removeAttribute("aria-expanded");
+    b.setAttribute("aria-label", t("Update source"));
+    b.title = t("Updates come from {repository}, branch {branch}; downloads use this fork's signed checksums.", { repository: f.repository, branch: f.branch });
+    b.replaceChildren(el("span", "", `${f.repository} · ${f.branch}`));
+    b.onclick = () => api("open", { url: `https://github.com/${f.repository}/tree/${encodeURIComponent(f.branch)}` }).catch(statusErr);
+    return;
+  }
   const chosen = s.updateSource in names ? s.updateSource : "";
   b.dataset.value = chosen;
   b.setAttribute("aria-label", t("Update source"));
@@ -37,7 +47,7 @@ window.renderUpdateMirror = function (r, s) {
   val.replaceChildren();
   const sub = el("div", "sub");
   who.append(sub);
-  const m = s.updateMirror || "", from = s.updateSource;
+  const m = s.updateMirror || "", from = s.updateFork ? "github" : s.updateSource;
   // as Update source says: site never asks GitHub, so no mirror is used
   sub.textContent = mirrorErr || (from === "site" ? t("Update source is usemagpie.ai only: updates never come from GitHub, so no mirror is used")
     : from === "github" ? (m ? t("Update source is GitHub only: updates come through this mirror, each checked against the release's signed checksums") : t("Update source is GitHub only: updates come from GitHub; a mirror can stand in for it where it is slow"))
@@ -45,7 +55,7 @@ window.renderUpdateMirror = function (r, s) {
     : t("Updates are downloaded from usemagpie.ai, and from GitHub when that fails; a mirror can stand in for GitHub where it is slow"));
   // the docs' Mirrors page says which mirror and how (WeltAn_X on X)
   const more = el("button", "sub-more", t("How mirrors work"));
-  more.onclick = () => api("open", { url: "https://usemagpie.ai/docs/" + ({ zh: "zh/", "zh-TW": "zh/", ja: "ja/" }[locale] || "") + "mirrors#settings" }).catch(() => {});
+  more.onclick = () => api("open", { url: s.updateFork ? `https://github.com/${s.updateFork.repository}#updates` : "https://usemagpie.ai/docs/" + ({ zh: "zh/", "zh-TW": "zh/", ja: "ja/" }[locale] || "") + "mirrors#settings" }).catch(() => {});
   sub.append(" ", more);
   sub.classList.toggle("err", !!mirrorErr);
   sub.title = from === "github" ? t("The checksums come signed with the release; a file from the mirror that doesn't match them is not installed.")

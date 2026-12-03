@@ -262,7 +262,7 @@ func updateCmd(args []string) error {
 		return nil
 	}
 	if !update.Released(version) {
-		return fmt.Errorf("this magpie was built from source; update it the way you built it, or get the release from %s", update.Site)
+		return fmt.Errorf("this magpie was built from source; update it the way you built it, or get the release from %s", update.DownloadSite())
 	}
 	// a package manager's copy (Homebrew's, pacman's magpie-bin from the
 	// AUR, a .deb's, an app or a binary in Nix's store): replaced under
@@ -275,7 +275,7 @@ func updateCmd(args []string) error {
 	}
 	if app := update.Bundle(); app != "" {
 		if update.Stuck(app) != "" {
-			return fmt.Errorf("%s can't be replaced where it is; move magpie to Applications, or download the new version from %s", tilde(app), update.Site)
+			return fmt.Errorf("%s can't be replaced where it is; move magpie to Applications, or download the new version from %s", tilde(app), update.DownloadSite())
 		}
 		fmt.Println(muted.Render("  downloading " + update.AppAsset() + via(ctx) + " …"))
 		pctx, ended := withDownloadProgress(ctx)

@@ -112,6 +112,15 @@ var attestID = struct{ SAN, Issuer, Repo string }{
 	Repo:   "https://github.com/" + attestRepo,
 }
 
+func attestationIdentity() (san, issuer, repo string) {
+	if ForkRepository == "" {
+		return attestID.SAN, attestID.Issuer, attestID.Repo
+	}
+	owner := regexp.QuoteMeta(forkReleaseRepository())
+	return `^https://github\.com/` + owner + `/\.github/workflows/release\.yml@refs/(heads/main|tags/v[0-9A-Za-z.+-]+)$`,
+		"https://token.actions.githubusercontent.com", "https://github.com/" + forkReleaseRepository()
+}
+
 // errUnattested is a refusal: the attestation is there and wrong, or GitHub
 // says there is none.
 var errUnattested = errors.New("not attested")
@@ -246,7 +255,11 @@ func fetchSiteBundles(ctx context.Context, u string) []json.RawMessage {
 // bundles check themselves, so a mirror of the API (source.Do) can't make a
 // bad one pass.
 func fetchAttestations(ctx context.Context, digest string) ([]json.RawMessage, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", attestAPI+"/repos/"+attestRepo+"/attestations/sha256:"+digest, nil)
+	repo := attestRepo
+	if ForkRepository != "" {
+		repo = forkReleaseRepository()
+	}
+	req, err := http.NewRequestWithContext(ctx, "GET", attestAPI+"/repos/"+repo+"/attestations/sha256:"+digest, nil)
 	if err != nil {
 		return nil, errUnknown{err}
 	}
@@ -258,7 +271,7 @@ func fetchAttestations(ctx context.Context, digest string) ([]json.RawMessage, e
 	defer res.Body.Close()
 	switch {
 	case res.StatusCode == http.StatusNotFound:
-		return nil, fmt.Errorf("%w: GitHub has no build attestation for sha256:%s in %s", errUnattested, digest, attestRepo)
+		return nil, fmt.Errorf("%w: GitHub has no build attestation for sha256:%s in %s", errUnattested, digest, repo)
 	case res.StatusCode != http.StatusOK:
 		return nil, errUnknown{fmt.Errorf("GitHub's attestation API answered %s", res.Status)}
 	}
@@ -300,15 +313,16 @@ func verifyBundle(raw []byte, sum []byte) error {
 	if err != nil {
 		return err
 	}
-	san, err := verify.NewSANMatcher("", attestID.SAN)
+	wantSAN, wantIssuer, wantRepo := attestationIdentity()
+	san, err := verify.NewSANMatcher("", wantSAN)
 	if err != nil {
 		return err
 	}
-	iss, err := verify.NewIssuerMatcher(attestID.Issuer, "")
+	iss, err := verify.NewIssuerMatcher(wantIssuer, "")
 	if err != nil {
 		return err
 	}
-	id, err := verify.NewCertificateIdentity(san, iss, certificate.Extensions{SourceRepositoryURI: attestID.Repo})
+	id, err := verify.NewCertificateIdentity(san, iss, certificate.Extensions{SourceRepositoryURI: wantRepo})
 	if err != nil {
 		return err
 	}

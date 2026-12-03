@@ -11,13 +11,14 @@ const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
 
 const assets = path.resolve(__dirname, "../assets");
-function server(lang, posts) {
+function server(lang, posts, extra = {}, opens = []) {
   let cur = {
     theme: "light", lang, tray: "panel", currency: "usd", textSize: 100,
     proxy: "direct", proxyNow: "", proxySource: "off", pluginProxy: "", updateProxy: "",
     trayUsageEvery: 3, version: "test", dir: "/test", lanURLs: [],
     visionModels: [], imageGenModels: [], workbuddyCheckins: [],
     fx: { rate: 7.2, at: new Date().toISOString(), stale: false },
+    ...extra,
   };
   return async (route) => {
     const req = route.request(), url = new URL(req.url());
@@ -34,6 +35,7 @@ function server(lang, posts) {
       }
       return json(cur);
     }
+    if (url.pathname === "/api/open") { opens.push(req.postDataJSON()); return json({}); }
     if (url.pathname === "/api/plugins") return json({ plugins: [] });
     if (url.pathname === "/api/usage/quotas") return json([]);
     if (url.pathname === "/api/groups") return json({ groups: [], models: [] });
@@ -141,5 +143,44 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.deepEqual(errors, []);
       });
     }
+  }
+}
+
+for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  for (const lang of Object.keys(labels)) {
+    test(`${engine} ${lang}: a fork names its own update branch even with an old site preference`, async (t) => {
+      const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+      t.after(() => browser.close());
+      const page = await browser.newPage({ viewport: { width: 1100, height: 760 }, reducedMotion: "reduce" });
+      page.setDefaultTimeout(10000);
+      page.setDefaultNavigationTimeout(60000);
+      const posts = [], opens = [], errors = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.route("**/*", server(lang, posts, {
+        updateSource: "site",
+        updateFork: { repository: "vg188/magpie-releases", branch: "updates" },
+      }, opens));
+      await page.goto("http://magpie.test/?view=settings&tab=about");
+      const pick = page.locator("#updateSourcePick");
+      await page.waitForFunction(() => document.querySelector("#updateSourcePick")?.textContent.includes("vg188/magpie-releases"));
+      assert.equal(await pick.textContent(), "vg188/magpie-releases · updates");
+      assert(!(await page.locator(".update-mirror-row").textContent()).includes("usemagpie.ai"));
+      assert(!(await pick.getAttribute("title")).includes("{repository}"));
+      const row = page.locator("#updateSourceRow");
+      await page.locator("#view-settings").hover();
+      for (let i = 0; i < 40; i++) {
+        const box = await row.boundingBox(), v = await page.locator("#view-settings").boundingBox();
+        if (box.y >= v.y + 4 && box.y + box.height <= v.y + v.height - 4) break;
+        await page.mouse.wheel(0, 180);
+        await page.waitForTimeout(16);
+      }
+      const opened = page.waitForResponse((r) => r.url().endsWith("/api/open"));
+      await pick.click();
+      await opened;
+      assert.deepEqual(opens, [{ url: "https://github.com/vg188/magpie-releases/tree/updates" }]);
+      assert.equal(posts.length, 0);
+      assert.equal(await page.locator(".proto-menu").count(), 0);
+      assert.deepEqual(errors, []);
+    });
   }
 }

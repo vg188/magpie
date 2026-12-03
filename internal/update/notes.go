@@ -33,6 +33,9 @@ func NotesFeed() string {
 	if f := os.Getenv("MAGPIE_NOTES_FEED"); f != "" {
 		return f
 	}
+	if ForkRepository != "" {
+		return forkNotesFeed()
+	}
 	return notesFeed
 }
 
@@ -42,7 +45,7 @@ var notesFeed = Site + "/api/notes"
 // ReleasePage is version's page on GitHub, where its notes are when the
 // site can't give them (#661).
 func ReleasePage(version string) string {
-	return "https://github.com/yetone/magpie-releases/releases/tag/v" + strings.TrimPrefix(strings.TrimSpace(version), "v")
+	return "https://github.com/" + releaseRepository() + "/releases/tag/v" + strings.TrimPrefix(strings.TrimSpace(version), "v")
 }
 
 // NotesBetween asks the site for the notes of every release after after
@@ -89,6 +92,9 @@ func NotesBack(ctx context.Context, upto string, n int, lang string) ([]Note, er
 // GitHub's (githubNotes) when the site's fails on Automatic; on Settings'
 // GitHub only, GitHub's, and the site isn't asked.
 func askNotes(ctx context.Context, q url.Values, lang string) ([]Note, error) {
+	if ForkRepository != "" {
+		return siteNotes(ctx, q, lang)
+	}
 	if os.Getenv("MAGPIE_NOTES_FEED") == "" && Source() == settings.UpdateSourceGitHub {
 		return githubNotes(ctx, q, lang)
 	}
@@ -157,7 +163,7 @@ func githubNotes(ctx context.Context, q url.Values, lang string) ([]Note, error)
 	}
 	out := []Note{}
 	for page := 1; page <= notesPages; page++ {
-		req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases?per_page=100&page=%d", githubAPI, releaseRepo, page), nil)
+		req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases?per_page=100&page=%d", githubAPI, releaseRepository(), page), nil)
 		if err != nil {
 			return nil, err
 		}

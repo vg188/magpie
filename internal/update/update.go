@@ -51,6 +51,9 @@ func Feed() string {
 	if f := os.Getenv("MAGPIE_UPDATE_FEED"); f != "" {
 		return f
 	}
+	if ForkRepository != "" {
+		return forkFeed("")
+	}
 	return siteFeed
 }
 
@@ -170,6 +173,9 @@ func latestAt(ctx context.Context, feed, lang, channel string) (*Release, error)
 func latestInBuild(ctx context.Context, repository, feed, lang, channel string) (*Release, error) {
 	if err := forkUpdateError(repository); err != nil {
 		return nil, err
+	}
+	if repository != "" {
+		return forkLatest(ctx, feed, lang, channel)
 	}
 	if githubOnly() {
 		return githubLatest(ctx, lang, channel)
@@ -1733,7 +1739,7 @@ func fetch(ctx context.Context, a Asset, path string) error {
 	if !strings.EqualFold(fileHash(path), a.SHA256) {
 		err = fmt.Errorf("%s does not match its checksum", name)
 		if u != a.URL {
-			err = fmt.Errorf("%s from the mirror %s does not match its checksum from %s; not installed", name, mirror, Site)
+			err = fmt.Errorf("%s from the mirror %s does not match its checksum from %s; not installed", name, mirror, DownloadSite())
 		}
 		return fail(err)
 	}
@@ -1808,7 +1814,7 @@ func (rel *Release) githubAddresses() {
 		if a.GitHub != "" || rel.Version == "" || !strings.HasPrefix(a.URL, Site+"/") {
 			continue
 		}
-		a.GitHub = fmt.Sprintf("%s/%s/releases/download/v%s/%s", githubWeb, releaseRepo, rel.Version, url.PathEscape(name))
+		a.GitHub = fmt.Sprintf("%s/%s/releases/download/v%s/%s", githubWeb, releaseRepository(), rel.Version, url.PathEscape(name))
 		rel.Assets[name] = a
 	}
 }

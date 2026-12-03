@@ -120,24 +120,21 @@ API key 供应商的 **Advanced → Errors → Custom strategy（自定义策略
 
 ## GitHub Actions 构建与独立发布
 
-本地不需要 Go 编译环境。
+源码位于 `vg188/magpie`，独立发布仓库为 `vg188/magpie-releases`。全部编译、后端测试和浏览器验证在 GitHub Actions 执行。本版本同步官方 `0.1.5475` 的源码提交 `c369c70d006662d2c9bee254383f2170c3529b47`。
 
-1. 推送修改后，**Fork CI** 在 Linux 和 Windows 执行新策略与旧模式测试，并在 Linux 执行供应商/API/CLI/同步/更新器完整回归及竞态检查；Windows 的既有完整测试树按官方做法只编译。浏览器测试覆盖 Chromium / WebKit、五语言和宽/窄窗口。
-2. 格式检查若失败，下载 `cloud-gofmt-patch` 产物并应用其中的 `gofmt.patch`，无需本地运行 Go 工具链。
-3. 推送 `build/...` 预览分支会自动运行 **Fork Release**，只上传默认版本的构建产物，不创建标签或发布版本。在 **Fork Release** 中也可手动输入版本（例如 `0.1.0-vg188.retry.2`）；默认只上传产物，开启 `publish` 才发布预发布版本。也可在 CI 通过后推送 `fork-v...` 标签。
-4. 发布工作流先复用 Fork CI，全部通过才调用官方 Makefile 的打包目标，构建 Windows、Linux、macOS 桌面包和各平台 CLI。
-5. 完整产物包含 `SHA256SUMS` 和 `BUILD-INFO.txt`，发布于本 Fork，不使用官方签名密钥或 `RELEASES_REPO_TOKEN`。原有官方发布、镜像发布和笔记镜像工作流仅在官方仓库运行，避免本 Fork 意外触发官方发布或额外的容器发布。
+1. **Fork CI** 验证自定义策略、旧错误模式、完整 Linux 测试、Windows 更新器测试、竞态检查和五语言 Chromium / WebKit 页面。
+2. 源码仓库的 **Fork Release** 把精确提交 SHA 交给发布仓库。发布仓库验证该提交后，构建 Windows、Linux、macOS 双架构桌面包和七个 CLI 目标。
+3. 发布仓库使用自己的 `UPDATE_SIGNING_KEY` 签名，签名覆盖对应版本及其全部文件的 SHA-256；公钥编译进产品，不使用官方签名密钥。文件还带有该发布仓库的 GitHub 构建来源证明。
+4. 18 个文件全部发布后，才更新发布仓库的 `updates` 分支。产品读取其中的 `latest.json`、`stable.json`、`daily.json` 和 `notes.json`，不会回退到官方更新源。
+5. 自动更新、手动检查、下载、历史更新说明及 Stable / Daily 均使用独立仓库。较旧版本晚发布不会倒退最新更新；通道选择每小时从已验证的独立发布历史重新计算。
 
-macOS 包使用 ad-hoc 签名，**没有 Apple 公证**，不是官方安装包。Fork 工作流通过构建参数写入 `update.ForkRepository`，禁用官方自动更新，防止官方版本覆盖自定义功能；从本 Fork Releases 手动更新。普通官方构建没有这个标记，原有签名验证和更新流程完全保留。
+新版本示例：`0.1.5475-vg188.retry.2`。此前 `0.1.0-vg188.retry.1` 禁止自动更新，需要安装一次新桌面版，随后即可使用独立更新通道。设置页显示 `vg188/magpie-releases · updates`。
 
-Windows 定制版的版本号独立于官方版本。`0.1.0-vg188.retry.1` 的旧安装逻辑会把已安装的官方 `0.1.5465` 当成更新的版本，双击后打开官方副本，因而仍然只有两个错误选项。从 `0.1.0-vg188.retry.2` 开始，带 Fork 标记的下载包按用户选择替换不同的安装副本，不再比较两套版本号；重复打开相同文件不重写安装。手动打开较旧的 Fork 下载包也会安装该包。安装保留原程序备份、供应商配置、安装目录及 WebView 数据。首次切换前退出旧版 Magpie，随后运行下载的桌面版；关闭窗口仍可能留下托盘进程。便携模式和用户取消安装的选择仍然有效。
+macOS 包使用 ad-hoc 签名，未经过 Apple 公证；Windows 包没有 Authenticode 证书。产品仍校验独立 Ed25519 签名、文件哈希和发布仓库的构建来源。
 
-工作流：
+Windows 的旧安装逻辑会把官方 `0.1.5465` 判成比定制版 `0.1.0` 更新，双击后打开官方副本，因而仍只有两个错误选项。修复后的 Fork 下载包按用户选择替换不同的安装副本，不比较两套版本号；重复打开相同文件不重写安装。手动打开较旧的 Fork 下载包也会安装该包。原程序备份、供应商配置、安装目录及 WebView 数据会保留，便携模式和用户取消安装的选择仍有效。关闭窗口可能只隐藏到托盘，首次切换时请完整退出旧版。
 
-- [Fork CI](../.github/workflows/fork-ci.yml)
-- [Fork Release](../.github/workflows/fork-release.yml)
-- [GitHub Actions](https://github.com/vg188/magpie/actions)
-- [Fork Releases](https://github.com/vg188/magpie/releases)
+详见 [独立发布与更新设计](subsystems/fork-releases.md) 和 [发布仓库](https://github.com/vg188/magpie-releases)。
 
 ## 实现边界与回归测试
 
@@ -145,6 +142,6 @@ Windows 定制版的版本号独立于官方版本。`0.1.0-vg188.retry.1` 的�
 - 请求预算、间隔、转发及流式边界：`internal/gateway/retry_policy.go` / `retry_policy_test.go`，由主候选循环执行。
 - 保存、旧客户端兼容、无效参数不覆盖：`internal/gui/retry_policy_test.go`。
 - 浏览器：`internal/gui/tests/provider-pass-errors.test.cjs` 在 Chromium / WebKit、五种语言、宽/窄窗口验证规则编辑、保存、取消、排序和输入校验。
-- Fork 更新隔离：`internal/update/fork_test.go`。
+- Fork 安装、独立通道和签名：`internal/update/fork_test.go` / `fork_channel_test.go`。
 
 验证结论以对应提交的 Actions 运行结果为准；构建工作流不会因为只创建了标签就绕过验证或发布不完整产物。

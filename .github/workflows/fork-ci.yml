@@ -6,13 +6,20 @@ on:
   pull_request:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      source_repository:
+        type: string
+        default: ''
+      source_ref:
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 concurrency:
   group: fork-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   static:
@@ -21,6 +28,9 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -55,13 +65,14 @@ jobs:
           node --check internal/gui/assets/i18n.js
           node --check internal/gui/assets/passerrors.js
           node --check internal/gui/assets/retryrules.js
+          node --check internal/gui/assets/updatesource.js
           node --check internal/gui/tests/provider-pass-errors.test.cjs
           node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs
 
   backend:
     name: Backend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 90
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -73,6 +84,9 @@ jobs:
       GOMAXPROCS: '2'
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -112,12 +126,10 @@ jobs:
           cat "$RUNNER_TEMP/forwarding-negative.log"
           grep -q 'FAIL: TestCustomRetryForwardingAfterKeepalive' "$RUNNER_TEMP/forwarding-negative.log"
           grep -q 'custom forwarding lost its configured type' "$RUNNER_TEMP/forwarding-negative.log"
-      - name: Provider, API, CLI, sync and updater regression suites
+      - name: Full Linux regression suite after upstream synchronization
         if: runner.os == 'Linux'
-        timeout-minutes: 50
-        run: >-
-          go test -p 2 -tags nogui -count=1 -timeout 45m
-          ./internal/provider ./internal/gui ./internal/cli ./internal/update ./internal/davsync
+        timeout-minutes: 80
+        run: go test -p 2 -tags nogui -count=1 -timeout 60m ./...
       - name: Windows installer and updater regression suite
         if: runner.os == 'Windows'
         timeout-minutes: 25
@@ -145,6 +157,43 @@ jobs:
           cat "$RUNNER_TEMP/fork-install-negative.log"
           grep -q 'FAIL: TestForkBuildInstallsSelectedDownload' "$RUNNER_TEMP/fork-install-negative.log"
           grep -q 'selected fork was not installed' "$RUNNER_TEMP/fork-install-negative.log"
+      - name: Prove independent channel and signature guards reject the original paths
+        if: runner.os == 'Linux'
+        timeout-minutes: 20
+        run: |
+          set -euo pipefail
+          cp internal/update/update.go "$RUNNER_TEMP/fork-update.go"
+          cp internal/update/signed.go "$RUNNER_TEMP/fork-signed.go"
+          trap 'cp "$RUNNER_TEMP/fork-update.go" internal/update/update.go; cp "$RUNNER_TEMP/fork-signed.go" internal/update/signed.go' EXIT
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('internal/update/update.go')
+          text = p.read_text()
+          fixed = 'return forkLatest(ctx, feed, lang, channel)'
+          assert text.count(fixed) == 1
+          p.write_text(text.replace(fixed, 'return latestFrom(ctx, siteFeed, lang)'))
+          PY
+          if go test -p 2 -tags nogui -count=1 -timeout 10m ./internal/update -run '^TestForkBuildReadsItsSignedUpdateBranch$' > "$RUNNER_TEMP/fork-channel-negative.log" 2>&1; then
+            cat "$RUNNER_TEMP/fork-channel-negative.log"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/fork-channel-negative.log"
+          grep -q 'FAIL: TestForkBuildReadsItsSignedUpdateBranch' "$RUNNER_TEMP/fork-channel-negative.log"
+          cp "$RUNNER_TEMP/fork-update.go" internal/update/update.go
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('internal/update/signed.go')
+          text = p.read_text()
+          fixed = '\tif ForkRepository != "" {\n\t\treturn true // an independent feed can never lift its own signature requirement\n\t}\n'
+          assert text.count(fixed) == 1
+          p.write_text(text.replace(fixed, ''))
+          PY
+          if go test -p 2 -tags nogui -count=1 -timeout 10m ./internal/update -run '^TestForkBuildRejectsUnsignedTestFeed$' > "$RUNNER_TEMP/fork-signature-negative.log" 2>&1; then
+            cat "$RUNNER_TEMP/fork-signature-negative.log"
+            exit 1
+          fi
+          cat "$RUNNER_TEMP/fork-signature-negative.log"
+          grep -q 'FAIL: TestForkBuildRejectsUnsignedTestFeed' "$RUNNER_TEMP/fork-signature-negative.log"
       - name: Compile the Windows regression tree (upstream convention)
         if: runner.os == 'Windows'
         timeout-minutes: 20
@@ -161,6 +210,9 @@ jobs:
       GOMAXPROCS: '2'
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref || github.sha }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
@@ -187,6 +239,9 @@ jobs:
       BROWSER: ${{ matrix.browser }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repository || github.repository }}
+          ref: ${{ inputs.source_ref || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -206,6 +261,15 @@ jobs:
           internal/gui/tests/provider-pass-errors.test.cjs
           internal/gui/tests/provider-draft-picks.test.cjs
           internal/gui/tests/provider-detect-draft.test.cjs
+          internal/gui/tests/settings-update-source.test.cjs
+          internal/gui/tests/update-mirror.test.cjs
+          internal/gui/tests/agy-unleveled.test.cjs
+          internal/gui/tests/codex-model-order.test.cjs
+          internal/gui/tests/gateway-key-remote-accounts.test.cjs
+          internal/gui/tests/library-chosen-agents.test.cjs
+          internal/gui/tests/library-pick-scroll.test.cjs
+          internal/gui/tests/market-translate.test.cjs
+          internal/gui/tests/routing-cline-route.test.cjs
       - name: Upload visual verification
         if: always() && !cancelled()
         uses: actions/upload-artifact@v4

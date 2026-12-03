@@ -18,6 +18,7 @@ permissions:
 
 jobs:
   test:
+    if: github.repository == 'yetone/magpie'
     name: test (${{ matrix.os }}${{ matrix.part && format(', {0}', matrix.part) || '' }})
     # actions: write is for deleting the part's older Go cache on main
     permissions:
@@ -250,6 +251,7 @@ jobs:
           key: ${{ steps.gocache.outputs.key }}${{ github.run_id }}
 
   cli:
+    if: github.repository == 'yetone/magpie'
     name: cli (${{ matrix.goos }}/${{ matrix.goarch }}, nogui)
     strategy:
       fail-fast: false

@@ -86,7 +86,7 @@ func githubLatest(ctx context.Context, lang, channel string) (*Release, error) {
 	if err != nil {
 		return nil, err
 	}
-	base := fmt.Sprintf("%s/%s/releases/download/%s/", githubWeb, releaseRepo, tag)
+	base := fmt.Sprintf("%s/%s/releases/download/%s/", githubWeb, releaseRepository(), tag)
 	sums, err := githubFile(ctx, base+"SHA256SUMS", files["SHA256SUMS"].api)
 	if err != nil {
 		return nil, err
@@ -165,7 +165,7 @@ func githubTag(ctx context.Context, want string) (tag, notes, page string, files
 	if want != "" {
 		which = "tags/" + url.PathEscape(want)
 	}
-	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases/%s", githubAPI, releaseRepo, which), nil)
+	req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/repos/%s/releases/%s", githubAPI, releaseRepository(), which), nil)
 	if err != nil {
 		return
 	}
@@ -199,12 +199,12 @@ func githubTag(ctx context.Context, want string) (tag, notes, page string, files
 	if want != "" {
 		// the tag is known: its files are fetched by their github.com
 		// address, and their names come from the signed list
-		return want, "", fmt.Sprintf("%s/%s/releases/tag/%s", githubWeb, releaseRepo, want), files, nil
+		return want, "", fmt.Sprintf("%s/%s/releases/tag/%s", githubWeb, releaseRepository(), want), files, nil
 	}
 	// the release page: /releases/latest redirects to /releases/tag/<tag>
 	c := *client
 	c.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	pr, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/%s/releases/latest", githubWeb, releaseRepo), nil)
+	pr, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/%s/releases/latest", githubWeb, releaseRepository()), nil)
 	if err != nil {
 		return
 	}
@@ -228,7 +228,7 @@ func githubTag(ctx context.Context, want string) (tag, notes, page string, files
 		}
 		return
 	}
-	return tag, "", fmt.Sprintf("%s/%s/releases/tag/%s", githubWeb, releaseRepo, tag), files, nil
+	return tag, "", fmt.Sprintf("%s/%s/releases/tag/%s", githubWeb, releaseRepository(), tag), files, nil
 }
 
 // githubFile reads a small release file from its github.com address (the

@@ -1,5 +1,6 @@
 name: Fork Release
 
+# The independent release repository owns builds, signing and publication.
 on:
   push:
     branches: ['build/**']
@@ -7,205 +8,43 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Fork version without fork-v prefix (e.g. 0.1.0-vg188.retry.2)'
+        description: 'Independent version without v prefix'
         required: true
-        default: '0.1.0-vg188.retry.2'
+        default: '0.1.5475-vg188.retry.2'
         type: string
       publish:
-        description: 'Publish a prerelease after checks and all builds pass'
+        description: 'Publish the verified release and update the independent branch'
         required: true
-        default: false
+        default: true
         type: boolean
 
 permissions:
   contents: read
 
-concurrency:
-  group: fork-release-${{ github.ref }}
-  cancel-in-progress: false
-
 jobs:
-  metadata:
+  dispatch:
+    if: github.repository == 'vg188/magpie'
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.meta.outputs.version }}
-      tag: ${{ steps.meta.outputs.tag }}
-      publish: ${{ steps.meta.outputs.publish }}
+    timeout-minutes: 10
     steps:
-      - name: Validate release inputs
-        id: meta
+      - name: Dispatch the exact commit to the independent publisher
         env:
+          GH_TOKEN: ${{ secrets.FORK_RELEASES_TOKEN }}
           INPUT_VERSION: ${{ inputs.version }}
           INPUT_PUBLISH: ${{ inputs.publish }}
-        shell: bash
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF" == refs/tags/fork-v* ]]; then
             VERSION="${GITHUB_REF_NAME#fork-v}"
             PUBLISH=true
+          elif [[ "$GITHUB_REF" == refs/heads/build/* ]]; then
+            VERSION="${INPUT_VERSION:-0.1.5475-vg188.retry.2}"
+            PUBLISH=false
           else
-            VERSION="${INPUT_VERSION:-0.1.0-vg188.retry.2}"
+            VERSION="$INPUT_VERSION"
             PUBLISH="${INPUT_PUBLISH:-false}"
           fi
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] || { echo 'Invalid fork version'; exit 1; }
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "tag=fork-v$VERSION" >> "$GITHUB_OUTPUT"
-          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
-
-  verify:
-    uses: ./.github/workflows/fork-ci.yml
-
-  portable:
-    name: Windows desktop and cross-platform CLI
-    needs: [metadata, verify]
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      VERSION: ${{ needs.metadata.outputs.version }}
-      FORK_REPOSITORY: ${{ github.repository }}
-      GOMAXPROCS: '2'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Build using the official release targets
-        timeout-minutes: 50
-        shell: bash
-        run: |
-          set -euo pipefail
-          FLAGS="-s -w -X main.version=$VERSION -X github.com/yetone/magpie/internal/update.ForkRepository=$FORK_REPOSITORY"
-          make release-cli release-windows VERSION="$VERSION" LDFLAGS="$FLAGS"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fork-portable
-          path: dist/*
-          if-no-files-found: error
-
-  linux:
-    name: Linux desktop (${{ matrix.arch }})
-    needs: [metadata, verify]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-22.04
-            arch: amd64
-          - os: ubuntu-22.04-arm
-            arch: arm64
-    env:
-      VERSION: ${{ needs.metadata.outputs.version }}
-      FORK_REPOSITORY: ${{ github.repository }}
-      GOMAXPROCS: '2'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Install GTK and WebKitGTK
-        timeout-minutes: 15
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
-      - name: Build native desktop release
-        timeout-minutes: 45
-        shell: bash
-        run: |
-          set -euo pipefail
-          FLAGS="-s -w -X main.version=$VERSION -X github.com/yetone/magpie/internal/update.ForkRepository=$FORK_REPOSITORY"
-          make release-linux VERSION="$VERSION" LDFLAGS="$FLAGS"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fork-linux-${{ matrix.arch }}
-          path: dist/magpie-linux-*
-          if-no-files-found: error
-
-  macos:
-    name: macOS desktop (${{ matrix.arch }}, ad-hoc signed)
-    needs: [metadata, verify]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-latest
-            arch: arm64
-          - os: macos-15-intel
-            arch: amd64
-    env:
-      VERSION: ${{ needs.metadata.outputs.version }}
-      FORK_REPOSITORY: ${{ github.repository }}
-      GOMAXPROCS: '2'
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-go@v5
-        with:
-          go-version-file: go.mod
-      - name: Build official app bundle and package it
-        timeout-minutes: 50
-        shell: bash
-        run: |
-          set -euo pipefail
-          FLAGS="-s -w -X main.version=$VERSION -X github.com/yetone/magpie/internal/update.ForkRepository=$FORK_REPOSITORY"
-          make app VERSION="$VERSION" LDFLAGS="$FLAGS"
-          codesign --force --deep --sign - magpie.app
-          mkdir -p dist
-          ditto -c -k --sequesterRsrc --keepParent magpie.app "dist/magpie-darwin-${{ matrix.arch }}.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: fork-macos-${{ matrix.arch }}
-          path: dist/*.zip
-          if-no-files-found: error
-
-  publish:
-    name: Assemble checksums and optionally publish
-    needs: [metadata, portable, linux, macos]
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ github.token }}
-      VERSION: ${{ needs.metadata.outputs.version }}
-      TAG: ${{ needs.metadata.outputs.tag }}
-      PUBLISH: ${{ needs.metadata.outputs.publish }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: fork-*
-          path: dist
-          merge-multiple: true
-      - name: Checksums and build record
-        shell: bash
-        run: |
-          set -euo pipefail
-          printf 'Repository: %s\nCommit: %s\nVersion: %s\nRun: %s/%s/actions/runs/%s\n' \
-            "$GITHUB_REPOSITORY" "$GITHUB_SHA" "$VERSION" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" > dist/BUILD-INFO.txt
-          (cd dist && sha256sum * > SHA256SUMS)
-          cat > notes.md <<'NOTES'
-          ## 自定义供应商重试策略 / Custom provider retry policies
-
-          - 供应商编辑器的 Advanced → Errors 新增「自定义策略」，支持按状态码、供应商错误码和错误内容排序匹配。
-          - 可配置次数、固定/线性/指数间隔、抖动、Retry-After、耗尽后回退和自定义转发消息。
-          - 新策略不会与内置重试叠加，也不会重放已经输出给 agent 的流式内容。
-          - 所有测试与编译在 GitHub Actions 中执行；SHA256SUMS 与 BUILD-INFO.txt 标明产物来源。
-
-          This is an independent fork build, not an official yetone release. macOS bundles are ad-hoc signed, not Apple-notarized. Official self-updates are disabled for fork builds; update manually from this repository's releases. No official signing or release secrets are used.
-          NOTES
-          echo "Commit: \`$GITHUB_SHA\`" >> notes.md
-          echo "Build and verification: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> notes.md
-      - name: Upload complete release bundle
-        uses: actions/upload-artifact@v4
-        with:
-          name: fork-release-${{ needs.metadata.outputs.version }}
-          path: dist/*
-          if-no-files-found: error
-      - name: Publish fork prerelease
-        if: env.PUBLISH == 'true'
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"             --title "Custom retries $VERSION (vg188 fork)" --notes-file notes.md --prerelease
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]] || { echo 'Invalid version'; exit 1; }
+          gh workflow run release.yml --repo vg188/magpie-releases --ref main \
+            -f source_sha="$GITHUB_SHA" -f version="$VERSION" -f publish="$PUBLISH"
+          printf 'Source: `%s`\n\nRelease builds: https://github.com/vg188/magpie-releases/actions\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"

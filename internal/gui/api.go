@@ -686,6 +686,10 @@ type settingsJSON struct {
 	UpdateHookTokenSet bool   `json:"updateHookTokenSet,omitempty"`
 	UpdateHookEnv      bool   `json:"updateHookEnv,omitempty"`
 	UpdateHookShow     bool   `json:"updateHookShow,omitempty"`
+
+	// the independent update repository stamped into this build
+	UpdateFork *update.ForkInfo `json:"updateFork,omitempty"`
+
 	// where other machines reach the gateway while it is shared
 	LANURLs []string `json:"lanURLs,omitempty"`
 	// LANURLs are a container's own addresses, not the host's: the page
@@ -1011,6 +1015,7 @@ func settingsState() settingsJSON {
 	}
 	s.UpdateHook, s.UpdateHookToken = "", ""
 	s.UpdateHookShow = inContainer()
+	s.UpdateFork = update.ForkUpdates()
 	// the GitHub token, masked, and where the library's requests take one
 	// from: Settings, or the environment variable named
 	own := strings.TrimSpace(s.GitHubToken)

@@ -1513,13 +1513,22 @@ func applyPairs(p *provider.Provider, pairs []string) error {
 			case "pass", "pass-through", "passthrough", "on", "yes":
 				on = true
 			case "magpie", "default", "off", "no":
+			case "custom":
+				if !p.TakesPassErrors() {
+					return fmt.Errorf("%s isn't a provider with an API key; errors= is for one", p.Name)
+				}
+				if p.RetryPolicy == nil {
+					p.RetryPolicy = provider.DefaultRetryPolicy()
+				}
+				p.ErrorMode, p.PassErrors = "custom", false
+				continue
 			default:
-				return fmt.Errorf("errors=pass|magpie, not %q", v)
+				return fmt.Errorf("errors=pass|magpie|custom, not %q", v)
 			}
 			if on && !p.TakesPassErrors() {
 				return fmt.Errorf("%s isn't a provider with an API key; errors= is for one", p.Name)
 			}
-			p.PassErrors = on
+			p.PassErrors, p.ErrorMode = on, ""
 		case "stream":
 			// off: every reply asked whole, streamed to the agent by
 			// magpie, for a relay whose streams hang (Jacknam23118929 on

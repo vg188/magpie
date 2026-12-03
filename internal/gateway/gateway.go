@@ -4126,6 +4126,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	wentTier := ""   // the service tier the last try went out at (noteWireTier, #1784)
 	wentAs := ""     // the model id the last try went out under, when another than its model (wireName)
 	where := ""      // the last try's provider.Where, for the usage
+	var customRetries map[string]*customRetryState // allocated only for a custom provider failure
 	again := 0       // times the last one left has been tried again
 	planAgain := 0   // times a group's member was asked again in place for the Qwen Token Plan's concurrency 429 (qwenPlanBusy)
 	resealed := 0    // what of the conversation another account sealed was taken out: what it sealed (1), then all reasoning (2), then its compaction (3)
@@ -4613,10 +4614,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		// asked again, of it or of the next candidate. Only a stream the
 		// agent has the headers of already is held, to be told in it
 		pass := c.p.PassesErrors()
+		custom := c.p.CustomErrors()
 		// an answer of a member the group's reviewer reads is held whole
 		// for it (review.go)
 		reviewed := !pass && reviewsAfter(cands, i, reviewer)
-		hw := newHoldWriter(w, kept.sent || !pass && (!last || len(briefLeft) > 0 || len(strictLeft) > 0 || again < max(lastRetries, rateRetries) || other != nil || autoPicks(c) && repicked < 2 ||
+		hw := newHoldWriter(w, custom || kept.sent || !pass && (!last || len(briefLeft) > 0 || len(strictLeft) > 0 || again < max(lastRetries, rateRetries) || other != nil || autoPicks(c) && repicked < 2 ||
 			patience > 0 && rounds < replanRounds && (waitFrom.IsZero() || time.Since(waitFrom) < patience) || wantWhole || reviewed))
 		// a compaction's summary is held to its end, for a cut or an
 		// error halfway to go to the next candidate (#2274)
@@ -4678,7 +4680,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			// (#1359)
 			hw.loop = &loopGuard{}
 			hw.loopLang = conversationLang(from, body)
-			hw.reloop = reloops < loopReasks && !pass
+			hw.reloop = reloops < loopReasks && !pass && !custom
 		}
 		// a member of a group in the group is timed by the innermost
 		// group that sets a FirstToken (#2246), else by the group asked
@@ -5430,6 +5432,69 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			}
 			break
 		}
+		if custom && !hw.passing && !hw.ended && (hw.code() >= 400 || hw.slow) {
+			status, raw := hw.code(), customErrorBody(hw)
+			if hw.slow {
+				status = http.StatusGatewayTimeout
+				raw, _ = json.Marshal(map[string]any{"error": map[string]string{"message": fmt.Sprintf("no first token in %ds", firstToken)}})
+			}
+			state := customRetries[c.p.ID]
+			if state == nil {
+				var err error
+				state, err = newCustomRetryState(c.p, began)
+				if err != nil {
+					call.Status, call.Error = http.StatusInternalServerError, err.Error()
+					try.Status, try.Error, try.Fail = call.Status, call.Error, failOther
+					watched.attempt(call, try, c.p.ID, sent, hw, capture)
+					s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
+					failTo(w, kept, from, call.Status, call.Error)
+					break
+				}
+				if customRetries == nil {
+					customRetries = map[string]*customRetryState{}
+				}
+				customRetries[c.p.ID] = state
+			}
+			d := state.decide(c.p, status, hw.header, raw, time.Now())
+			if d.action != "magpie" {
+				call.Status, call.Error = status, nameOnce(c.p, d.message)
+				try.Status, try.Error, try.Fail = status, call.Error, failureOf(c, status, raw)
+				try.PolicyRule, try.PolicyAction = d.rule, d.action
+				if d.action == "retry" && (kept.tooQuiet(d.wait) || kept.outlives(d.wait)) {
+					// The agent's deadline stands over the user's own budget.
+					d.action, try.PolicyAction = "pass", "pass"
+				}
+				if d.action == "retry" {
+					try.Again = d.wait.Milliseconds()
+				}
+				watched.attempt(call, try, c.p.ID, sent, hw, capture)
+				s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
+				if d.action == "retry" {
+					skipped = append(skipped, c.label()+": "+call.Error)
+					if pauseAlive(r.Context(), w, kept, streams, start, d.wait, readdressedOf([]candidate{c})) {
+						i--
+						continue
+					}
+					call.Status, call.Error = canceled(r.Context())
+					try.Gone = true
+					s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
+					break
+				}
+				if d.action == "fallback" && !last {
+					if other == nil {
+						other = &Try{Status: status, Error: call.Error, errType: call.Usage.ErrType}
+					}
+					skipped = append(skipped, c.label()+": "+call.Error)
+					continue
+				}
+				// A fallback with no candidate left forwards this error;
+				// it never starts magpie's built-in last-candidate retries.
+				call.Status, call.Error, call.Usage.ErrType = customErrorTo(w, kept, from, c.p, c.model, hw, status, d)
+				try.Passed = !last
+				s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
+				break
+			}
+		}
 		if hw.slow {
 			// no first content in the group's FirstToken, and nothing of
 			// it sent: the next member is asked, and this one doesn't
@@ -5500,7 +5565,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			skipped = append(skipped, c.label()+": "+call.Error)
 			continue
 		}
-		if hw.stream && hw.failure != 0 && !hw.passing && !hw.refused && !c.p.PassesErrors() &&
+		if hw.stream && hw.failure != 0 && !hw.passing && !hw.refused && !c.p.ControlsErrors() &&
 			streamEffortRefused(hw.failure, hw.errBody(), wentAt) && !s.turnedAway(c.p, c.model, wentAt, call.To) {
 			// A refusal of none can be an error event inside a 200 stream
 			// (#4311), after the HTTP retry path returned. Nothing reached
@@ -7207,7 +7272,7 @@ func (s *Server) forward(ctx context.Context, p provider.Provider, to provider.P
 		// errors setting
 		res, err = s.dsRetryGone(ctx, p, to, path, body, in, res)
 	}
-	if p.PassesErrors() {
+	if p.ControlsErrors() {
 		// its errors are the client's to deal with (errors=pass): asked
 		// once, never again in another shape
 		return res, err
@@ -8364,7 +8429,7 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 		}
 		noteAnswered(r, route, prevRoute(p))
 	}
-	if res.StatusCode >= 400 && p.PassesErrors() {
+	if res.StatusCode >= 400 && p.ControlsErrors() {
 		// the user leaves its errors to the client (errors=pass): the
 		// vendor's error goes as it came, and nothing is asked again in
 		// another shape. Above, magpie only took back its own: a
@@ -10041,7 +10106,7 @@ func (s *Server) forwardTranslated(ctx context.Context, p provider.Provider, to 
 			}
 			return res, to, err
 		}
-		if p.PassesErrors() {
+		if p.ControlsErrors() {
 			// its errors are the client's (errors=pass): not asked again
 			return res, to, nil
 		}
@@ -11107,7 +11172,7 @@ func (s *Server) translate(w http.ResponseWriter, r *http.Request, p provider.Pr
 	}
 	defer res.Body.Close()
 	u.RequestID = requestID(res.Header)
-	if res.StatusCode >= 400 && p.PassesErrors() {
+	if res.StatusCode >= 400 && p.ControlsErrors() {
 		return passError(w, p, from, actual, res, u)
 	}
 	if res.StatusCode >= 400 {

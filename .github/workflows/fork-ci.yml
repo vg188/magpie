@@ -1,0 +1,157 @@
+name: Fork CI
+
+on:
+  push:
+    branches: [main, feat/custom-retry-policy]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fork-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: Formatting and UI guards
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Format check (cloud only)
+        id: format
+        shell: bash
+        run: |
+          set -euo pipefail
+          git ls-files -z '*.go' | xargs -0 gofmt -w
+          git diff --binary > "$RUNNER_TEMP/gofmt.patch"
+          if [ -s "$RUNNER_TEMP/gofmt.patch" ]; then
+            echo 'Apply the gofmt.patch artifact locally; do not compile locally.'
+            git diff --stat
+            exit 1
+          fi
+      - name: Upload cloud formatting patch
+        if: failure() && steps.format.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: cloud-gofmt-patch
+          path: ${{ runner.temp }}/gofmt.patch
+          if-no-files-found: error
+      - name: JavaScript syntax and no-browser guards
+        if: always() && !cancelled()
+        shell: bash
+        run: |
+          node --check internal/gui/assets/app.js
+          node --check internal/gui/assets/i18n.js
+          node --check internal/gui/assets/passerrors.js
+          node --check internal/gui/assets/retryrules.js
+          node --check internal/gui/tests/provider-pass-errors.test.cjs
+          node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs
+
+  backend:
+    name: Backend (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
+    env:
+      GOMAXPROCS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Download modules
+        timeout-minutes: 15
+        run: go mod download
+      - name: Policy and legacy error regressions
+        timeout-minutes: 35
+        run: >-
+          go test -p 2 -tags nogui -count=1 -timeout 30m
+          ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update
+          -run '^(TestCustomRetry|TestPassErrors|TestPassesErrors|TestErrorsCLI|TestCoreScriptBudget|TestForkBuild)'
+      - name: Provider, API, CLI and updater regression suites
+        timeout-minutes: 50
+        run: >-
+          go test -p 2 -tags nogui -count=1 -timeout 45m
+          ./internal/provider ./internal/gui ./internal/cli ./internal/update
+      - name: Vet changed subsystems
+        timeout-minutes: 20
+        run: go vet -p 2 -tags nogui ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update
+
+  race:
+    name: Custom policy race checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GOMAXPROCS: '2'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - name: Custom policy concurrency and cancellation
+        timeout-minutes: 50
+        run: >-
+          go test -p 2 -race -tags nogui -count=1 -timeout 45m
+          ./internal/provider ./internal/gateway ./internal/gui ./internal/update
+          -run '^(TestCustomRetry|TestPassErrors|TestForkBuild)'
+
+  ui:
+    name: Provider editor (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    env:
+      NODE_PATH: ${{ github.workspace }}/.github/ui-preview/node_modules
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/playwright-browsers
+      BROWSER: ${{ matrix.browser }}
+      ARTIFACT_DIR: ${{ runner.temp }}/retry-ui
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install pinned browser test tools
+        timeout-minutes: 15
+        run: |
+          npm install --prefix .github/ui-preview --ignore-scripts --no-audit --no-fund
+          .github/ui-preview/node_modules/.bin/playwright install --with-deps chromium webkit
+      - name: Real-page editor regressions (all five languages, wide and narrow)
+        timeout-minutes: 20
+        run: >-
+          node --test
+          internal/gui/tests/provider-pass-errors.test.cjs
+          internal/gui/tests/provider-draft-picks.test.cjs
+          internal/gui/tests/provider-detect-draft.test.cjs
+      - name: Upload visual verification
+        if: always() && !cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: retry-ui-${{ matrix.browser }}
+          path: ${{ runner.temp }}/retry-ui
+          if-no-files-found: warn

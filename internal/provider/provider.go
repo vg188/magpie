@@ -433,6 +433,11 @@ type Provider struct {
 	// rests for it. Off, the default, magpie handles them. Only a provider
 	// of a key takes it (TakesPassErrors).
 	PassErrors bool `json:"passErrors,omitempty"`
+	// ErrorMode is custom for user-defined retry rules; empty preserves the
+	// legacy PassErrors choice. RetryPolicy stays saved while another mode
+	// is selected, so switching modes never discards the user's rules.
+	ErrorMode   string       `json:"errorMode,omitempty"`
+	RetryPolicy *RetryPolicy `json:"retryPolicy,omitempty"`
 
 	// StreamOff, `stream=off`, has magpie ask the provider for every reply
 	// whole (Gemini's generateContent, `"stream": false` on the other
@@ -1146,6 +1151,7 @@ func sharedAll() []Provider {
 
 // clone is p with its settings unshared: slices, maps and pointers copied.
 func (p Provider) clone() Provider {
+	p.RetryPolicy = p.RetryPolicy.clone()
 	p.Was = slices.Clone(p.Was)
 	p.Gave = slices.Clone(p.Gave)
 	p.Keys = slices.Clone(p.Keys)
@@ -1489,6 +1495,9 @@ func Slug(name string) string {
 
 // Save adds or replaces a provider.
 func Save(p Provider) error {
+	if err := p.checkErrorPolicy(); err != nil {
+		return err
+	}
 	// a key given a Vertex AI provider is refused here, before normalize
 	// drops it: it would never be sent
 	if p.IsVertex() && len(p.Keys) > 0 {

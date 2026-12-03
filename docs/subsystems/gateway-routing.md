@@ -1,5 +1,9 @@
 # Gateway routing and fallback
 
+## Custom provider error policies (vg188 fork)
+
+API-key providers can opt into ordered custom error rules before any response content is released. The request loop owns the policy budget and suppresses lower-level automatic error retries; legacy `passErrors` is unchanged. Configuration, bounds, unmatched/exhausted behavior and protocol forwarding are specified in [custom retry policies](../custom-retry-policy.md). The implementation is [`retry_policy.go`](../../internal/gateway/retry_policy.go), with the provider schema and matcher in [`provider/retry_policy.go`](../../internal/provider/retry_policy.go).
+
 The gateway is magpie's local LLM endpoint (`127.0.0.1:3425` by default). It
 serves Chat Completions, Responses, Anthropic Messages and Gemini. It finds
 the provider, key or account and model for each request. When the upstream

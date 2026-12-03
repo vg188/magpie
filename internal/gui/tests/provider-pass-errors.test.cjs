@@ -21,6 +21,11 @@ const base = {
 const agg = { ...base, id: "agg", name: "Local Aggregator", chat: "http://127.0.0.1:8317/v1", passErrors: false, takesPassErrors: true };
 const kept = { ...base, id: "kept", name: "Kept Relay", chat: "http://127.0.0.1:8318/v1", passErrors: true, takesPassErrors: true };
 const openai = { ...base, id: "openai", name: "OpenAI", preset: "openai", chat: "https://api.openai.example/v1", passErrors: false, takesPassErrors: true };
+const configuredRule = (name, statuses) => ({ name, enabled: true, statuses, codes: [], content: "", contentMatch: "contains", caseSensitive: false,
+  action: "retry", retries: 2, backoff: "fixed", delayMs: 1000, maxDelayMs: 10000, multiplier: 2, jitter: 0, retryAfter: true, exhausted: "pass" });
+const configured = { ...base, id: "configured", name: "Configured Relay", chat: "http://127.0.0.1:8319/v1", takesPassErrors: true, passErrors: false,
+  errorMode: "custom", retryPolicy: { unmatched: "pass", maxRetries: 6, maxElapsedMs: 120000,
+    rules: [configuredRule("First custom rule", [503]), configuredRule("Second custom rule", [429])] } };
 const codex = {
   id: "codex", name: "Codex", icon: "codex-color", chat: "", responses: "", anthropic: "", catalog: "",
   models: [{ id: "gpt-6", name: "GPT-6", on: true }], agents: [], fallback: [], headers: {}, keyList: [],
@@ -30,7 +35,7 @@ const codex = {
 
 function serve(lang, posts) {
   const providers = {
-    providers: [agg, kept, openai, codex],
+    providers: [agg, kept, openai, codex, configured].map((p) => structuredClone(p)),
     presets: [{ id: "openai", name: "OpenAI", kind: "vendor", icon: "openai", chat: "https://api.openai.example/v1", added: true }],
     excluded: [], gateway: { running: true, window: true },
   };
@@ -44,7 +49,12 @@ function serve(lang, posts) {
     if (url.pathname === "/api/providers") return json(providers);
     if (url.pathname === "/api/groups") return json({ groups: [] });
     if (url.pathname.startsWith("/api/provider/") && route.request().method() === "POST") {
-      posts.push({ action: url.pathname.slice("/api/provider/".length), body: route.request().postDataJSON() });
+      const body = route.request().postDataJSON();
+      posts.push({ action: url.pathname.slice("/api/provider/".length), body });
+      const p = providers.providers.find((p) => p.id === body.id);
+      if (p && url.pathname === "/api/provider/save") for (const key of ["passErrors", "errorMode", "retryPolicy"]) {
+        if (key in body) p[key] = structuredClone(body[key]);
+      }
       return json(providers);
     }
     if (url.pathname.startsWith("/api/")) return json({});
@@ -55,7 +65,9 @@ function serve(lang, posts) {
 }
 
 const strings = [
-  "Errors", "magpie handles", "Pass through",
+  "Errors", "magpie handles", "Pass through", "Custom strategy", "Add retry rule", "Move retry rule up", "Remove retry rule", "Cancel",
+  "Contains text", "Regular expression (RE2)", "Content matching", "When retries are exhausted", "Forward error",
+  "No rules yet. Unmatched errors use the choice above.",
 ];
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
@@ -94,7 +106,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await pick(page).scrollIntoViewIfNeeded();
         await pick(page).click();
         const item = page.locator(".proto-menu .pm-item", { hasText: w[name] });
-        assert.equal(await page.locator(".proto-menu .pm-item").count(), 2);
+        assert.equal(await page.locator(".proto-menu .pm-item").count(), 3);
         const r = await page.locator(".proto-menu").boundingBox();
         assert.ok(r.x >= 0 && r.x + r.width <= width + 1, `the menu fits: ${JSON.stringify(r)}`);
         await item.click();
@@ -138,6 +150,133 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const saved = await save(page, posts, w);
         assert.equal(saved.body.id, "kept");
         assert.equal(saved.body.passErrors, false);
+        assert.deepEqual(errors, []);
+      });
+
+      const retryInput = (scope, key) => scope.locator(`input[data-retry-field="${key}"],textarea[data-retry-field="${key}"]`);
+      const retryMenu = async (page, scope, w, label, option) => {
+        await scope.getByRole("button", { name: w[label], exact: true }).click();
+        await page.locator(".proto-menu .pm-item").filter({ hasText: w[option] }).click();
+        await page.locator(".proto-menu").waitFor({ state: "detached" });
+      };
+      const readyPolicy = async (page) => {
+        const slot = page.locator(".editor .retry-policy");
+        await slot.waitFor();
+        await page.waitForFunction(() => !!document.querySelector("link[data-retry-rules]")?.sheet);
+        return slot;
+      };
+      test(`${engine} ${lang} ${width}: custom rules expand, save all parameters, and reopen without loss`, async (t) => {
+        const { page, errors, posts, w } = await open(t, "Local Aggregator");
+        await unfold(page);
+        await choose(page, w, "Custom strategy");
+        const policy = await readyPolicy(page), rule = policy.locator(".retry-rule").first();
+        assert.equal(await policy.locator(".retry-rule").count(), 2);
+        await retryInput(policy, "maxRetries").fill("5");
+        await retryInput(policy, "maxElapsedMs").fill("9000");
+        await retryInput(rule, "name").fill("user-defined busy rule");
+        await retryInput(rule, "statuses").fill("429, 503");
+        await retryInput(rule, "codes").fill("1302, busy_now");
+        await retryInput(rule, "content").fill("busy|rate limit");
+        await retryMenu(page, rule, w, "Content matching", "Regular expression (RE2)");
+        await retryInput(rule, "retries").fill("4");
+        await retryInput(rule, "delayMs").fill("250");
+        await retryInput(rule, "maxDelayMs").fill("5000");
+        await retryInput(rule, "multiplier").fill("3");
+        await retryInput(rule, "jitter").fill("10");
+        await rule.locator("input[data-retry-field='retryAfter']").uncheck();
+        await retryMenu(page, rule, w, "When retries are exhausted", "Forward error");
+        await rule.locator("input[data-retry-field='customize']").check();
+        await retryInput(rule, "status").fill("503");
+        await retryInput(rule, "type").fill("retry_exhausted");
+        await retryInput(rule, "message").fill("{provider}: {message} after {attempt} attempts");
+        assert.equal(await page.locator(".editor select").count(), 0, "the new fields use app menus, not native selects");
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, "custom editor does not scroll sideways");
+        if (process.env.ARTIFACT_DIR && lang === "zh") {
+          await fs.mkdir(process.env.ARTIFACT_DIR, { recursive: true });
+          await rule.locator(".retry-forward").scrollIntoViewIfNeeded();
+          await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `${engine}-${lang}-${width}-custom-retry-forward.png`), fullPage: true });
+          await rule.locator(".retry-grid").first().scrollIntoViewIfNeeded();
+          await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `${engine}-${lang}-${width}-custom-retry-conditions.png`), fullPage: true });
+        }
+        const saved = await save(page, posts, w);
+        assert.equal(saved.body.errorMode, "custom");
+        assert.equal(saved.body.passErrors, false);
+        assert.equal(saved.body.retryPolicy.maxRetries, 5);
+        assert.equal(saved.body.retryPolicy.maxElapsedMs, 9000);
+        const r = saved.body.retryPolicy.rules[0];
+        assert.equal(r.name, "user-defined busy rule");
+        assert.deepEqual(r.statuses, [429, 503]);
+        assert.deepEqual(r.codes, ["1302", "busy_now"]);
+        assert.equal(r.contentMatch, "regex");
+        assert.equal(r.retries, 4);
+        assert.equal(r.delayMs, 250);
+        assert.equal(r.maxDelayMs, 5000);
+        assert.equal(r.multiplier, 3);
+        assert.equal(r.jitter, 0.1);
+        assert.equal(r.retryAfter, false);
+        assert.equal(r.exhausted, "pass");
+        assert.deepEqual(r.response, { status: 503, type: "retry_exhausted", message: "{provider}: {message} after {attempt} attempts" });
+        await page.locator(".editor").waitFor({ state: "detached" });
+        await page.locator(".row.provider", { hasText: "Local Aggregator" }).click();
+        await readyPolicy(page);
+        assert.equal(await adv(page).evaluate((d) => d.open), true);
+        assert.equal(await retryInput(page.locator(".retry-rule").first(), "delayMs").inputValue(), "250");
+        assert.deepEqual(errors, []);
+      });
+      test(`${engine} ${lang} ${width}: editing a saved custom rule and canceling writes nothing`, async (t) => {
+        const { page, errors, posts, w } = await open(t, "Configured Relay");
+        const policy = await readyPolicy(page);
+        assert.equal(await adv(page).evaluate((d) => d.open), true, "custom mode opens Advanced");
+        await retryInput(policy.locator(".retry-rule").first(), "name").fill("unsaved change");
+        await page.locator(".editor .bar").getByRole("button", { name: w.Cancel, exact: true }).click();
+        await page.locator("dialog.action-confirm[open] button").last().click();
+        await page.locator(".editor").waitFor({ state: "detached" });
+        assert.deepEqual(posts, []);
+        await page.locator(".row.provider", { hasText: "Configured Relay" }).click();
+        await readyPolicy(page);
+        assert.equal(await retryInput(page.locator(".retry-rule").first(), "name").inputValue(), "First custom rule");
+        assert.deepEqual(errors, []);
+      });
+      test(`${engine} ${lang} ${width}: rules can be disabled, reordered, added and removed`, async (t) => {
+        const { page, errors, posts, w } = await open(t, "Configured Relay");
+        const policy = await readyPolicy(page);
+        let second = policy.locator(".retry-rule").nth(1);
+        await second.locator("summary").click();
+        await second.locator("input[data-retry-field='enabled']").uncheck();
+        await second.getByRole("button", { name: w["Move retry rule up"], exact: true }).click();
+        assert.equal(await retryInput(policy.locator(".retry-rule").first(), "name").inputValue(), "Second custom rule");
+        assert.equal(await policy.locator(".retry-rule").first().locator("input[data-retry-field='enabled']").isChecked(), false);
+        await policy.getByRole("button", { name: w["Add retry rule"], exact: true }).click();
+        await retryInput(policy.locator(".retry-rule").last(), "name").fill("added by user");
+        assert.equal(await policy.locator(".retry-rule").count(), 3);
+        while (await policy.locator(".retry-rule").count()) {
+          await policy.locator(".retry-rule").last().getByRole("button", { name: w["Remove retry rule"], exact: true }).click();
+        }
+        assert.equal(await policy.locator(".retry-empty").innerText(), w["No rules yet. Unmatched errors use the choice above."]);
+        const saved = await save(page, posts, w);
+        assert.deepEqual(saved.body.retryPolicy.rules, []);
+        assert.equal(saved.body.errorMode, "custom");
+        assert.deepEqual(errors, []);
+      });
+      test(`${engine} ${lang} ${width}: invalid numbers block Save, and switching modes preserves saved rules`, async (t) => {
+        const { page, errors, posts, w } = await open(t, "Configured Relay");
+        const policy = await readyPolicy(page), first = policy.locator(".retry-rule").first();
+        const retries = retryInput(first, "retries");
+        await retries.fill("21");
+        await page.locator(".editor .bar").getByRole("button", { name: w.Save, exact: true }).click();
+        assert.equal(posts.length, 0, "invalid settings never reach the save API");
+        assert.equal(await retries.getAttribute("aria-invalid"), "true");
+        await retries.fill("2");
+        await choose(page, w, "Pass through");
+        assert.equal(await policy.isVisible(), false);
+        await choose(page, w, "Custom strategy");
+        await readyPolicy(page);
+        assert.equal(await retryInput(policy.locator(".retry-rule").first(), "name").inputValue(), "First custom rule");
+        await choose(page, w, "magpie handles");
+        const saved = await save(page, posts, w);
+        assert.equal(saved.body.errorMode, "");
+        assert.equal(saved.body.passErrors, false);
+        assert.equal(saved.body.retryPolicy.rules.length, 2, "dormant rules remain saved");
         assert.deepEqual(errors, []);
       });
 

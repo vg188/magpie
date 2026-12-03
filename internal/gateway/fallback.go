@@ -3975,6 +3975,9 @@ func (h *holdWriter) errBody() []byte {
 // settle reads a reply held, once the try is over, for a refusal with
 // nothing said: a reply held whole, or an error status that is one.
 func (h *holdWriter) settle() {
+	if h.p.CustomErrors() && h.status >= 400 {
+		return // match the vendor's status/code before any refusal inference
+	}
 	defer h.settleLegal()
 	if h.passing || h.failure != 0 {
 		return

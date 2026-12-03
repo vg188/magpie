@@ -164,6 +164,13 @@ func LatestStable(ctx context.Context) (*Release, error) {
 // latestAt is channel's release ("" every version) from feed, which asks
 // for it, or from GitHub as Settings' update source says (fallback.go).
 func latestAt(ctx context.Context, feed, lang, channel string) (*Release, error) {
+	return latestInBuild(ctx, ForkRepository, feed, lang, channel)
+}
+
+func latestInBuild(ctx context.Context, repository, feed, lang, channel string) (*Release, error) {
+	if err := forkUpdateError(repository); err != nil {
+		return nil, err
+	}
 	if githubOnly() {
 		return githubLatest(ctx, lang, channel)
 	}

@@ -1,0 +1,43 @@
+/* Provider error policies use the app's existing surfaces and controls. */
+.retry-policy-slot { grid-column: 1 / -1; min-width: 0; }
+.retry-policy-slot[hidden], .retry-policy [hidden] { display: none !important; }
+.retry-policy { padding: 14px 0 6px; color: var(--fg); }
+.retry-policy p { margin: 6px 0 12px; }
+.retry-intro { color: var(--fg); font-size: 13px; line-height: 1.55; }
+.retry-help { color: var(--fg-2); font-size: 12px; line-height: 1.55; max-width: 75ch; }
+.retry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
+.retry-wide { grid-column: 1 / -1; }
+.retry-field { min-width: 0; display: grid; gap: 6px; }
+.retry-field > label { color: var(--fg-2); font-size: 12px; line-height: 1.4; }
+.retry-field input, .retry-field textarea { box-sizing: border-box; width: 100%; min-width: 0; font: 13px var(--font); }
+.retry-field textarea { resize: vertical; min-height: 65px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--fg); }
+.retry-field .retry-help { margin: 0; }
+.retry-pick { justify-self: start; max-width: 100%; }
+.retry-pick > span { white-space: normal; overflow-wrap: anywhere; text-align: left; }
+.retry-rule-list { display: grid; gap: 10px; margin: 14px 0; }
+.retry-rule { border: 1px solid var(--line); border-radius: 8px; background: var(--card); min-width: 0; }
+.retry-rule-summary { padding: 10px 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; cursor: pointer; }
+.retry-rule-summary::before { content: '›'; font-size: 17px; line-height: 1; transition: transform .1s ease; }
+.retry-rule[open] > .retry-rule-summary::before { transform: rotate(90deg); }
+.retry-rule-summary::-webkit-details-marker { display: none; }
+.retry-order { font: 12px var(--code); color: var(--fg-2); }
+.retry-rule-title { flex: 1 1 100px; min-width: 0; overflow-wrap: anywhere; font-size: 13px; font-weight: 600; }
+.retry-rule-state { color: var(--fg-2); font-size: 11px; }
+.retry-rule-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-left: auto; }
+.retry-rule-tools button, .retry-add { background: var(--pill); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; font: 12px var(--font); cursor: pointer; }
+.retry-rule-tools button:hover, .retry-add:hover { background: var(--pill-hover); }
+.retry-rule-tools button:disabled { cursor: default; color: var(--ctl-fg); }
+.retry-rule-body { border-top: 1px solid var(--line-2); padding: 12px; display: grid; gap: 12px; }
+.retry-rule-body h4 { margin: 6px 0 0; color: var(--fg); font-size: 12px; font-weight: 600; }
+.retry-parameters, .retry-forward { display: grid; gap: 12px; }
+.retry-parameters > h4 { margin-top: 0; }
+.retry-policy .tick { align-self: center; color: var(--fg-2); font-size: 12px; }
+.retry-policy [aria-invalid='true'] { border-color: var(--red); }
+.retry-empty { color: var(--fg-2); font-size: 13px; }
+@media (max-width: 600px) {
+  .retry-grid { grid-template-columns: minmax(0, 1fr); }
+  .retry-rule-tools { width: 100%; margin-left: 0; }
+  .retry-rule-summary { padding: 10px; }
+  .retry-rule-body { padding: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .retry-rule-summary::before { transition: none; } }

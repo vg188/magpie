@@ -1,3 +1,5 @@
+> **vg188 Fork：** 新增供应商自定义重试策略，支持按错误码/内容设置次数、间隔、回退和转发消息。详见[功能与构建说明](docs/custom-retry-policy.md)；安装包来自[本 Fork 的 Releases](https://github.com/vg188/magpie/releases)，不是官方版本。
+
 <div align="center">
 
 <a href="https://usemagpie.ai/zh/"><img src="site/public/img/icon-256.png" width="112" alt="magpie"></a>

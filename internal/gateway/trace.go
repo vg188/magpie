@@ -598,6 +598,9 @@ type Try struct {
 	// reply said it ran at, when it said one (#1784)
 	Tier       string `json:"tier,omitempty"`
 	TierServed string `json:"tierServed,omitempty"`
+	// PolicyRule and PolicyAction record the custom error decision, if any.
+	PolicyRule   string `json:"policyRule,omitempty"`
+	PolicyAction string `json:"policyAction,omitempty"`
 	Fail       string `json:"fail,omitempty"` // why it failed, as rest tells it
 	Error      string `json:"error,omitempty"`
 	// Reviewed: what the group's reviewer made of the answer

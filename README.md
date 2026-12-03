@@ -1,3 +1,5 @@
+> **vg188 fork:** Adds configurable provider retry rules and independent cloud-only builds. See [custom retry policies](docs/custom-retry-policy.md) and [fork releases](https://github.com/vg188/magpie/releases).
+
 <div align="center">
 
 <a href="https://usemagpie.ai"><img src="site/public/img/icon-256.png" width="112" alt="magpie"></a>

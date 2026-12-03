@@ -11,5 +11,5 @@ func (p Provider) TakesPassErrors() bool {
 // PassesErrors says the gateway hands p's errors to the agent as they came
 // and asks it nothing again (PassErrors).
 func (p Provider) PassesErrors() bool {
-	return p.PassErrors && p.TakesPassErrors()
+	return p.ErrorMode != "custom" && (p.PassErrors || p.ErrorMode == "pass") && p.TakesPassErrors()
 }

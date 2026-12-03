@@ -173,3 +173,21 @@ func TestCustomRetryPolicyPersistence(t *testing.T) {
 		t.Fatalf("switching modes discarded rules: %+v", got)
 	}
 }
+
+func TestCustomRetryPolicySettingsStayHere(t *testing.T) {
+	local := Provider{ErrorMode: "custom", RetryPolicy: DefaultRetryPolicy()}
+	local.RetryPolicy.MaxRetries = 4
+	remote := Provider{ID: "relay", Key: "remote-key", ErrorMode: "pass", RetryPolicy: DefaultRetryPolicy()}
+	got := WithSettingsOf(remote, local)
+	if got.Key != "remote-key" || got.ErrorMode != "custom" || got.RetryPolicy.MaxRetries != 4 {
+		t.Fatalf("list/key-only sync replaced local retry settings: %+v", got)
+	}
+	got.RetryPolicy.Rules[0].Name = "changed copy"
+	if local.RetryPolicy.Rules[0].Name == "changed copy" {
+		t.Fatal("WithSettingsOf shared mutable retry rules")
+	}
+	stripped := WithoutSettings(got)
+	if stripped.ErrorMode != "" || stripped.RetryPolicy != nil || stripped.Key != "remote-key" {
+		t.Fatalf("retry settings leaked into a list/key-only comparison: %+v", stripped)
+	}
+}

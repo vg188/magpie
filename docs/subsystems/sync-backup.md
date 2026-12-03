@@ -1,5 +1,9 @@
 # Sync and backup
 
+## Custom retry settings (vg188 fork)
+
+A provider's `errorMode` and `retryPolicy` are settings, not key/list data. They follow `settingFields` in [`settings_here.go`](../../internal/provider/settings_here.go): a list/key-only sync keeps the receiving computer's existing policy, and `WithSettingsOf` deep-copies the rules. New providers retain their original setup as before. See [custom retry policies](../custom-retry-policy.md) for the policy schema and runtime contract.
+
 `internal/backup` collects magpie's portable setup into a passphrase-sealed
 bundle. `internal/davsync` keeps that bundle in a WebDAV folder, an S3 bucket
 or a GitHub repository. It merges changes between computers; it does not

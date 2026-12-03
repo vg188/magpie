@@ -1,6 +1,7 @@
 package gateway
 
 import (
+	"encoding/json"
 	"fmt"
 	"math/rand/v2"
 	"net/http"
@@ -16,10 +17,11 @@ import (
 // customRetryState belongs to a single request and provider, not to a key or
 // rule. Changing the error or moving to another key cannot reset its budget.
 type customRetryState struct {
-	matcher *provider.RetryMatcher
-	started time.Time
-	total   int
-	rules   map[int]int
+	matcher  *provider.RetryMatcher
+	started  time.Time
+	total    int
+	attempts int
+	rules    map[int]int
 }
 
 type customDecision struct {
@@ -30,6 +32,7 @@ type customDecision struct {
 	message  string
 	codes    []string
 	attempt  int
+	retries  int
 }
 
 func newCustomRetryState(p provider.Provider, started time.Time) (*customRetryState, error) {
@@ -41,9 +44,19 @@ func newCustomRetryState(p provider.Provider, started time.Time) (*customRetrySt
 }
 
 func (s *customRetryState) decide(p provider.Provider, status int, header http.Header, body []byte, now time.Time) customDecision {
-	message := provider.APIError(body, http.StatusText(status))
+	message := provider.VendorWords(body)
+	for _, path := range []string{"error.message", "response.error.message", "message"} {
+		if value := gjson.GetBytes(body, path); value.Type == gjson.String && value.String() != "" {
+			message = value.String()
+			break
+		}
+	}
+	if message == "" {
+		message = http.StatusText(status)
+	}
 	codes := retryErrorCodes(body)
-	d := customDecision{action: p.RetryPolicy.Unmatched, message: message, codes: codes, attempt: s.total + 1}
+	s.attempts++
+	d := customDecision{action: p.RetryPolicy.Unmatched, message: message, codes: codes, attempt: s.attempts, retries: s.attempts - 1}
 	i := s.matcher.Match(status, codes, message, string(body))
 	if i < 0 {
 		// Once a custom retry has been spent, an unmatched new error must
@@ -62,7 +75,7 @@ func (s *customRetryState) decide(p provider.Provider, status int, header http.H
 		return d
 	}
 	wait, respects := customRetryDelay(r, s.rules[i], header, now)
-	if !respects || s.total >= p.RetryPolicy.MaxRetries || s.rules[i] >= r.Retries ||
+	if !respects || s.total >= p.RetryPolicy.MaxRetries || s.attempts-1 >= p.RetryPolicy.MaxRetries || s.rules[i] >= r.Retries ||
 		now.Add(wait).Sub(s.started) >= time.Duration(p.RetryPolicy.MaxElapsedMS)*time.Millisecond {
 		d.action = r.Exhausted
 		return d
@@ -96,7 +109,7 @@ func customRetryDelay(r provider.RetryRule, n int, header http.Header, now time.
 // considers type/status names, without losing a numeric code to float64.
 func retryErrorCodes(body []byte) []string {
 	var codes []string
-	for _, path := range []string{"error.code", "code", "error.type", "error.status", "status_code", "error.status_code"} {
+	for _, path := range []string{"error.code", "response.error.code", "code", "error.type", "response.error.type", "error.status", "status_code", "error.status_code"} {
 		v := gjson.GetBytes(body, path)
 		if v.Type == gjson.String || v.Type == gjson.Number {
 			codes = append(codes, v.String())
@@ -112,7 +125,7 @@ func customErrorBody(h *holdWriter) []byte {
 		for line := range strings.SplitSeq(string(h.held.Bytes()), "\n") {
 			if data, ok := strings.CutPrefix(line, "data:"); ok {
 				data = strings.TrimSpace(data)
-				if gjson.Get(data, "error").Exists() {
+				if gjson.Get(data, "error").Exists() || gjson.Get(data, "response.error").Exists() {
 					return []byte(data)
 				}
 			}
@@ -128,7 +141,7 @@ func customErrorText(p provider.Provider, model string, status int, d customDeci
 	}
 	msg := strings.NewReplacer("{provider}", p.Name, "{model}", model, "{status}", strconv.Itoa(status),
 		"{code}", code, "{message}", d.message, "{attempt}", strconv.Itoa(d.attempt),
-		"{retries}", strconv.Itoa(d.attempt-1)).Replace(d.response.Message)
+		"{retries}", strconv.Itoa(d.retries)).Replace(d.response.Message)
 	if len(msg) > 16384 {
 		msg = msg[:16384]
 		for !utf8.ValidString(msg) {
@@ -172,7 +185,13 @@ func customErrorTo(w http.ResponseWriter, kept *keptAlive, from provider.Protoco
 			}
 		}
 		var code any
-		if len(d.codes) > 0 {
+		for _, path := range []string{"error.code", "response.error.code", "code"} {
+			if value := gjson.GetBytes(customErrorBody(h), path); value.Type == gjson.String || value.Type == gjson.Number {
+				code = json.RawMessage(value.Raw)
+				break
+			}
+		}
+		if code == nil && len(d.codes) > 0 {
 			code = d.codes[0]
 		}
 		writeErrorAs(w, from, status, typ, msg, code, nil)

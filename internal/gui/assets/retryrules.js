@@ -59,8 +59,10 @@ window.retryPolicyCheck = function(ed, d) {
       if (p.tagName === "DETAILS") p.open = true;
       if (p.hidden) p.hidden = false;
     }
-    check.box.focus();
-    check.box.reportValidity();
+    readerScrolls(1000);
+    check.box.focus(NO_SCROLL);
+    check.box.scrollIntoView({ block: "nearest" });
+    editorError(t("Invalid retry settings. Check the highlighted field."));
     return false;
   }
   return true;
@@ -103,8 +105,12 @@ window.retryPolicyEditor = function(slot, d) {
     box.inputMode = integer ? "numeric" : "decimal";
     box.dataset.retryField = key;
     const parsed = () => box.value.trim() ? decimalOf(box.value) : NaN;
-    box.oninput = () => { owner[key] = parsed() / scale; box.setCustomValidity(""); };
-    checks.push({ box, ok: () => Number.isFinite(parsed()) && parsed() >= min && parsed() <= max && (!integer || Number.isInteger(parsed())) });
+    const valid = () => Number.isFinite(parsed()) && parsed() >= min && parsed() <= max && (!integer || Number.isInteger(parsed()));
+    box.oninput = () => {
+      if (valid()) { owner[key] = parsed() / scale; box.removeAttribute("aria-invalid"); }
+      box.setCustomValidity("");
+    };
+    checks.push({ box, ok: valid });
     return wrap(label, box);
   }
   function flag(label, owner, key, changed) {
@@ -151,8 +157,12 @@ window.retryPolicyEditor = function(slot, d) {
     const statuses = input((r.statuses || []).join(", "));
     statuses.dataset.retryField = "statuses";
     const statusesOf = () => statuses.value.trim() ? statuses.value.trim().split(/[,;\s]+/).map(Number) : [];
-    statuses.oninput = () => { r.statuses = statusesOf(); statuses.setCustomValidity(""); };
-    checks.push({ box: statuses, ok: () => statusesOf().length <= 32 && statusesOf().every((n) => Number.isInteger(n) && n >= 400 && n <= 599) });
+    const validStatuses = () => statusesOf().length <= 32 && statusesOf().every((n) => Number.isInteger(n) && n >= 400 && n <= 599);
+    statuses.oninput = () => {
+      if (validStatuses()) { r.statuses = statusesOf(); statuses.removeAttribute("aria-invalid"); }
+      statuses.setCustomValidity("");
+    };
+    checks.push({ box: statuses, ok: validStatuses });
     match.append(wrap("HTTP status codes", statuses, "Comma-separated codes, such as 429, 503. Empty matches any error status."));
     const codes = input((r.codes || []).join(", "));
     codes.dataset.retryField = "codes";

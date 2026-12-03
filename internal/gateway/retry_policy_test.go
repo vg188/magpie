@@ -91,7 +91,7 @@ func TestCustomRetryVendorCodeAndForwarding(t *testing.T) {
 	r.Response = &provider.RetryResponse{Status: 503, Type: "user_retry_exhausted", Message: "{provider}/{model} status={status} code={code} attempts={attempt} retries={retries}: {message}"}
 	customPolicyOn(t, "a", policy)
 	status, body := postAs(t, New(), "", `{"model":"a/m","messages":[{"role":"user","content":"hi"}]}`)
-	if status != 503 || a.n != 2 || gjson.Get(body, "error.type").String() != "user_retry_exhausted" ||
+	if status != 503 || a.n != 2 || gjson.Get(body, "error.type").String() != "user_retry_exhausted" || gjson.Get(body, "error.code").Raw != "20031" ||
 		gjson.Get(body, "error.message").String() != "A/m status=403 code=20031 attempts=2 retries=1: Rejected by RULE" {
 		t.Fatalf("forwarded %d %s after %d", status, body, a.n)
 	}
@@ -173,7 +173,7 @@ func TestCustomRetryTimeBudgetAndPlainTemplates(t *testing.T) {
 	if d := s.decide(p, 503, nil, []byte(`{"error":{"message":"busy"}}`), now.Add(95*time.Millisecond)); d.action != "pass" || s.total != 0 {
 		t.Fatalf("retry would exceed time budget: %+v", d)
 	}
-	d := customDecision{message: "{status}", attempt: 2, response: &provider.RetryResponse{Message: "{message} {attempt} {retries}"}}
+	d := customDecision{message: "{status}", attempt: 2, retries: 1, response: &provider.RetryResponse{Message: "{message} {attempt} {retries}"}}
 	if text := customErrorText(p, "m", 503, d); text != "{status} 2 1" {
 		t.Fatalf("template evaluated substituted content: %q", text)
 	}
@@ -188,7 +188,7 @@ func TestCustomRetryInitialAndLateStreamError(t *testing.T) {
 	good := sse(`event: message_start`+"\n"+`data: {"type":"message_start","message":{"id":"ok","role":"assistant","content":[]}}`,
 		`event: content_block_delta`+"\n"+`data: {"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hello"}}`,
 		`event: message_stop`+"\n"+`data: {"type":"message_stop"}`)
-	failure := sse(`event: error`+"\n"+`data: {"type":"error","error":{"type":"overloaded_error","code":9901,"message":"Overloaded"}}`)
+	failure := sse(`event: error` + "\n" + `data: {"type":"error","error":{"type":"overloaded_error","code":9901,"message":"Overloaded"}}`)
 	for _, late := range []bool{false, true} {
 		fresh(t)
 		first := failure
@@ -248,5 +248,21 @@ func TestCustomRetryCanceledDuringPause(t *testing.T) {
 	r := s.trace.routes[len(s.trace.routes)-1]
 	if up.n.Load() != 1 || r.Status != 499 || !r.Tries[0].Gone || restedAny("a") {
 		t.Fatalf("cancellation: upstream %d, route %+v", up.n.Load(), r)
+	}
+}
+
+func TestCustomRetryCountsEarlierAttemptsAndResponseCodes(t *testing.T) {
+	p := provider.Provider{Name: "Relay", RetryPolicy: testCustomPolicy(503, 4, "pass")}
+	p.RetryPolicy.MaxRetries, p.RetryPolicy.Unmatched = 1, "magpie"
+	s, err := newCustomRetryState(p, time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d := s.decide(p, 502, nil, []byte(`{"error":{"message":"other failure"}}`), time.Now()); d.action != "magpie" {
+		t.Fatalf("unmatched choice changed: %+v", d)
+	}
+	d := s.decide(p, 503, nil, []byte(`{"response":{"error":{"code":9007199254740993,"message":"busy"}}}`), time.Now())
+	if d.action != "pass" || d.attempt != 2 || d.retries != 1 || len(d.codes) == 0 || d.codes[0] != "9007199254740993" {
+		t.Fatalf("earlier attempt or numeric Responses code lost: %+v", d)
 	}
 }

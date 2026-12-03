@@ -601,8 +601,8 @@ type Try struct {
 	// PolicyRule and PolicyAction record the custom error decision, if any.
 	PolicyRule   string `json:"policyRule,omitempty"`
 	PolicyAction string `json:"policyAction,omitempty"`
-	Fail       string `json:"fail,omitempty"` // why it failed, as rest tells it
-	Error      string `json:"error,omitempty"`
+	Fail         string `json:"fail,omitempty"` // why it failed, as rest tells it
+	Error        string `json:"error,omitempty"`
 	// Reviewed: what the group's reviewer made of the answer
 	// (provider.Group.Review): "approved", "redo" (sent back, Error says
 	// why) or "unreviewed" (the reviewer couldn't be asked, and it went

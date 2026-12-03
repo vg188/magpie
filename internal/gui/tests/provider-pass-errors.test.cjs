@@ -103,6 +103,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       };
       const pick = (page) => page.locator(".editor button.pass-errors");
       const choose = async (page, w, name) => {
+        await page.evaluate(() => { readerScrolls(1000); document.activeElement?.blur(); });
         await pick(page).scrollIntoViewIfNeeded();
         await pick(page).click();
         const item = page.locator(".proto-menu .pm-item", { hasText: w[name] });
@@ -155,6 +156,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
 
       const retryInput = (scope, key) => scope.locator(`input[data-retry-field="${key}"],textarea[data-retry-field="${key}"]`);
       const retryMenu = async (page, scope, w, label, option) => {
+        await page.evaluate(() => { readerScrolls(1000); document.activeElement?.blur(); });
         await scope.getByRole("button", { name: w[label], exact: true }).click();
         await page.locator(".proto-menu .pm-item").filter({ hasText: w[option] }).click();
         await page.locator(".proto-menu").waitFor({ state: "detached" });
@@ -241,7 +243,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const { page, errors, posts, w } = await open(t, "Configured Relay");
         const policy = await readyPolicy(page);
         let second = policy.locator(".retry-rule").nth(1);
-        await second.locator("summary").click();
+        await second.locator(".retry-rule-title").click();
+        assert.equal(await second.evaluate((d) => d.open), true);
         await second.locator("input[data-retry-field='enabled']").uncheck();
         await second.getByRole("button", { name: w["Move retry rule up"], exact: true }).click();
         assert.equal(await retryInput(policy.locator(".retry-rule").first(), "name").inputValue(), "Second custom rule");

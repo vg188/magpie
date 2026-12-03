@@ -39,7 +39,7 @@ var settingFields = []string{
 	"KeyBalanceAuth",
 	// requests
 	"Headers", "ExtraBody", "ReplyHeaders", "PassHeaders", "Searches", "CodexAsSent", "ImageFilesOff",
-	"UpstreamProviders", "PromptAsWritten", "AdditionalTools", "AdditionalToolsOff", "PassErrors", "StreamOff", "Patience",
+	"UpstreamProviders", "PromptAsWritten", "AdditionalTools", "AdditionalToolsOff", "PassErrors", "ErrorMode", "RetryPolicy", "StreamOff", "Patience",
 	"Socket", "NativeCompaction", "MagpieUserAgent", "PinUpstream", "Unredacted",
 	// the connection
 	"InsecureTLS", "HTTP1", "Resolve", "Proxy", "AccountProxies",
@@ -80,6 +80,7 @@ func WithSettingsOf(p, from Provider) Provider {
 		v.FieldByIndex(ix).Set(w.FieldByIndex(ix))
 	}
 	p.Headers = headersOf(secret, from.Headers)
+	p.RetryPolicy = p.RetryPolicy.clone()
 	return p
 }
 

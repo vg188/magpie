@@ -8,11 +8,11 @@
 .retry-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 16px; align-items: start; }
 .retry-wide { grid-column: 1 / -1; }
 .retry-field { min-width: 0; display: grid; gap: 6px; }
-.retry-field > label { color: var(--fg-2); font-size: 12px; line-height: 1.4; }
+.retry-policy .retry-field > label { text-align: left; color: var(--fg-2); font-size: 12px; line-height: 1.4; }
 .retry-field input, .retry-field textarea { box-sizing: border-box; width: 100%; min-width: 0; font: 13px var(--font); }
 .retry-field textarea { resize: vertical; min-height: 65px; padding: 8px; border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--fg); }
 .retry-field .retry-help { margin: 0; }
-.retry-pick { justify-self: start; max-width: 100%; }
+.retry-policy .retry-pick { color: var(--fg-2); justify-self: start; max-width: 100%; }
 .retry-pick > span { white-space: normal; overflow-wrap: anywhere; text-align: left; }
 .retry-rule-list { display: grid; gap: 10px; margin: 14px 0; }
 .retry-rule { border: 1px solid var(--line); border-radius: 8px; background: var(--card); min-width: 0; }

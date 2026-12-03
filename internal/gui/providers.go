@@ -285,10 +285,10 @@ type providerJSON struct {
 	// its errors go to the agent as the vendor sent them, asked once
 	// (provider.PassErrors, ne9ko9); TakesPassErrors: it is a provider
 	// of a key, so the editor offers it
-	PassErrors      bool `json:"passErrors"`
+	PassErrors      bool                  `json:"passErrors"`
 	ErrorMode       string                `json:"errorMode,omitempty"`
 	RetryPolicy     *provider.RetryPolicy `json:"retryPolicy,omitempty"`
-	TakesPassErrors bool `json:"takesPassErrors,omitempty"`
+	TakesPassErrors bool                  `json:"takesPassErrors,omitempty"`
 	// its replies are asked whole and streamed to the agent by magpie
 	// (provider.StreamOff, Jacknam23118929 on X); the editor offers it
 	// with Errors, to the same providers (TakesStreamOff)

@@ -3,6 +3,7 @@ package update
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -74,19 +75,26 @@ func TestPackagedByPacmanOtherName(t *testing.T) {
 // dpkg lists absolute paths, and on a merged /usr may list /bin for the
 // /usr/bin the binary resolves to.
 func TestPackagedByDpkg(t *testing.T) {
-	root := t.TempDir()
-	info := filepath.Join(root, "var/lib/dpkg/info")
-	writeFile(t, filepath.Join(info, "coreutils.list"), "/.\n/bin\n/bin/ls\n")
-	writeFile(t, filepath.Join(info, "magpie:amd64.list"), "/.\n/usr\n/usr/bin\n/usr/bin/magpie\n")
-	p := packagedIn(root, "linux", "/usr/bin/magpie")
-	if p == nil || p.Manager != "dpkg" || p.Package != "magpie" || p.Name() != "apt" || p.Command() != "sudo apt install --only-upgrade magpie" {
-		t.Fatalf("%+v", p)
-	}
-	if p := packagedIn(root, "linux", "/usr/bin/ls"); p == nil || p.Package != "coreutils" {
-		t.Fatalf("merged /usr: %+v", p)
-	}
-	if p := packagedIn(root, "linux", "/usr/sbin/magpie"); p != nil {
-		t.Fatalf("not listed: %+v", p)
+	for _, name := range []string{"magpie.list", "magpie:amd64.list"} {
+		t.Run(name, func(t *testing.T) {
+			if runtime.GOOS == "windows" && strings.Contains(name, ":") {
+				t.Skip("Windows stores a colon name as an alternate data stream; the ordinary dpkg list is tested here")
+			}
+			root := t.TempDir()
+			info := filepath.Join(root, "var/lib/dpkg/info")
+			writeFile(t, filepath.Join(info, "coreutils.list"), "/.\n/bin\n/bin/ls\n")
+			writeFile(t, filepath.Join(info, name), "/.\n/usr\n/usr/bin\n/usr/bin/magpie\n")
+			p := packagedIn(root, "linux", "/usr/bin/magpie")
+			if p == nil || p.Manager != "dpkg" || p.Package != "magpie" || p.Name() != "apt" || p.Command() != "sudo apt install --only-upgrade magpie" {
+				t.Fatalf("%+v", p)
+			}
+			if p := packagedIn(root, "linux", "/usr/bin/ls"); p == nil || p.Package != "coreutils" {
+				t.Fatalf("merged /usr: %+v", p)
+			}
+			if p := packagedIn(root, "linux", "/usr/sbin/magpie"); p != nil {
+				t.Fatalf("not listed: %+v", p)
+			}
+		})
 	}
 }
 

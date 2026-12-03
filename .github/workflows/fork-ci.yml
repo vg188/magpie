@@ -128,14 +128,16 @@ jobs:
         browser: [chromium, webkit]
     env:
       NODE_PATH: ${{ github.workspace }}/.github/ui-preview/node_modules
-      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/playwright-browsers
       BROWSER: ${{ matrix.browser }}
-      ARTIFACT_DIR: ${{ runner.temp }}/retry-ui
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Isolate browser and screenshot paths
+        run: |
+          echo "PLAYWRIGHT_BROWSERS_PATH=$RUNNER_TEMP/playwright-browsers" >> "$GITHUB_ENV"
+          echo "ARTIFACT_DIR=$RUNNER_TEMP/retry-ui" >> "$GITHUB_ENV"
       - name: Install pinned browser test tools
         timeout-minutes: 15
         run: |

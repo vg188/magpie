@@ -5,8 +5,16 @@ on:
     branches: [main, feat/custom-retry-policy]
   pull_request:
   workflow_dispatch:
+    inputs:
+      ui_only:
+        description: 'Diagnose the update and Library pages without rerunning backend suites'
+        type: boolean
+        default: false
   workflow_call:
     inputs:
+      ui_only:
+        type: boolean
+        default: false
       source_repository:
         type: string
         default: ''
@@ -70,6 +78,7 @@ jobs:
           node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs
 
   backend:
+    if: ${{ !inputs.ui_only }}
     name: Backend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -203,6 +212,7 @@ jobs:
         run: go vet -p 2 -tags nogui ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update ./internal/davsync
 
   race:
+    if: ${{ !inputs.ui_only }}
     name: Custom policy race checks
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -256,20 +266,29 @@ jobs:
           .github/ui-preview/node_modules/.bin/playwright install --with-deps chromium webkit
       - name: Real-page editor regressions (all five languages, wide and narrow)
         timeout-minutes: 20
-        run: >-
-          node --test
-          internal/gui/tests/provider-pass-errors.test.cjs
-          internal/gui/tests/provider-draft-picks.test.cjs
-          internal/gui/tests/provider-detect-draft.test.cjs
-          internal/gui/tests/settings-update-source.test.cjs
-          internal/gui/tests/update-mirror.test.cjs
-          internal/gui/tests/agy-unleveled.test.cjs
-          internal/gui/tests/codex-model-order.test.cjs
-          internal/gui/tests/gateway-key-remote-accounts.test.cjs
-          internal/gui/tests/library-chosen-agents.test.cjs
-          internal/gui/tests/library-pick-scroll.test.cjs
-          internal/gui/tests/market-translate.test.cjs
-          internal/gui/tests/routing-cline-route.test.cjs
+        env:
+          UI_ONLY: ${{ inputs.ui_only }}
+        run: |
+          set -euo pipefail
+          files=(
+            internal/gui/tests/settings-update-source.test.cjs
+            internal/gui/tests/update-mirror.test.cjs
+            internal/gui/tests/library-chosen-agents.test.cjs
+          )
+          if [[ "$UI_ONLY" != true ]]; then
+            files+=(
+              internal/gui/tests/provider-pass-errors.test.cjs
+              internal/gui/tests/provider-draft-picks.test.cjs
+              internal/gui/tests/provider-detect-draft.test.cjs
+              internal/gui/tests/agy-unleveled.test.cjs
+              internal/gui/tests/codex-model-order.test.cjs
+              internal/gui/tests/gateway-key-remote-accounts.test.cjs
+              internal/gui/tests/library-pick-scroll.test.cjs
+              internal/gui/tests/market-translate.test.cjs
+              internal/gui/tests/routing-cline-route.test.cjs
+            )
+          fi
+          node --test "${files[@]}"
       - name: Upload visual verification
         if: always() && !cancelled()
         uses: actions/upload-artifact@v4

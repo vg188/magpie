@@ -67,6 +67,9 @@ the existing idle restart path.
 
 ## Verification
 
+The manual `Fork CI` input `ui_only` diagnoses the update and Library pages.
+Publication leaves it false and requires every backend and browser check.
+
 `TestForkBuild*` in
 [`fork_channel_test.go`](../../internal/update/fork_channel_test.go) checks
 branch ownership, channels, notes, mandatory signatures, version replay

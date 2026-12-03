@@ -1294,6 +1294,10 @@ magpie.plugin("library", (ctx) => {
   function render() {
     if (!lib) return;
     const top = page.scrollTop;
+    // a pick list (Find skills', a subagent's or a plugin's) where the
+    // reader scrolled it: drawn anew it started at its top on each Select
+    // all, poll or return to the window (cool_zjy on X)
+    const picks = [...page.querySelectorAll(".lib-picks")].map((l) => l.scrollTop), picksIn = shown;
     const focus = document.activeElement?.dataset?.lib; // keep the caret where the reader is typing
     const caret = focus ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
     // an editor open before is open still, not opened again: drawn anew
@@ -1351,6 +1355,7 @@ magpie.plugin("library", (ctx) => {
     for (const d of page.querySelectorAll(".lib-detail[data-detail]")) if (had.has(d.dataset.detail)) d.classList.add("kept");
     for (const f of fits.splice(0)) f();
     page.scrollTop = top;
+    if (tab === picksIn) page.querySelectorAll(".lib-picks").forEach((l, i) => { if (picks[i]) l.scrollTop = picks[i]; });
     syncLists(); // a long list's rows where the view is, before it's painted
     if (focus) {
       const e = page.querySelector(`[data-lib="${CSS.escape(focus)}"]`);
@@ -10978,10 +10983,11 @@ magpie.plugin("library", (ctx) => {
     ids.forEach((id) => asked.add(id));
     try {
       const about = await api("library/market/about", { ids });
-      for (const x of market.skills.items || []) if (about[x.id]) x.description = about[x.id];
+      const names = new Map();
+      for (const x of market.skills.items || []) if (about[x.id]) { x.description = about[x.id]; names.set(x.id, x.name); }
       for (const [id, d] of Object.entries(about)) {
         const p = page.querySelector(`.mk-card[data-id="${CSS.escape(id)}"] .mk-desc`);
-        if (p && d) { p.textContent = d; p.title = d; p.classList.remove("wait"); }
+        if (p && d) { aboutIn(p, names.get(id), d, true); p.classList.remove("wait"); }
       }
     } catch {}
     for (const p of page.querySelectorAll(".mk-desc.wait")) { p.classList.remove("wait"); p.textContent = ""; }
@@ -11166,6 +11172,18 @@ magpie.plugin("library", (ctx) => {
   const needsKey = (x) => x.inputs?.some((i) => i.required);
   // the featured servers' words are magpie's own, so they're translated
   const about = (x) => (x.featured ? t(x.description) : x.description) || "";
+  // a paragraph of x's description in the GUI's language: magpie's own
+  // words through t(), the market's through aboutIn (abouts.js), which
+  // asks for their translation once they're seen
+  const aboutIn = window.aboutIn || ((p, name, text, title) => { p.textContent = text || ""; if (title) p.title = text || ""; return p; });
+  function descIn(cls, x, title) {
+    const p = el("p", cls);
+    const own = x.featured ? t(x.description || "") : "";
+    if (!own || own === x.description) return aboutIn(p, x.title || x.name, x.description || "", title);
+    p.textContent = own;
+    if (title) p.title = own;
+    return p;
+  }
 
   function addButton(x, onAdd) {
     if (x.have) {
@@ -11199,8 +11217,7 @@ magpie.plugin("library", (ctx) => {
     if (needsKey(x)) { const k = el("span", "mk-badge mk-needs"); k.append(svg(GLYPH.key, 11, 1.5)); k.title = t("Needs {what} to add", { what: x.inputs.filter((i) => i.required).map((i) => t(i.label)).join(", ") }); meta.append(k); }
     who.append(meta);
     top.append(logo(x.icon, x.title || x.name), who);
-    const d = el("p", "mk-desc", about(x));
-    d.title = about(x);
+    const d = descIn("mk-desc", x, true);
     const foot = el("div", "mk-foot");
     const n = usersOf(x);
     if (n) {
@@ -11246,7 +11263,7 @@ magpie.plugin("library", (ctx) => {
     head.append(logo(x.icon, x.title || x.name), who);
     if (x.homepage) head.append(extLink(x.homepage, t("Homepage")));
     ed.append(head);
-    if (x.description) ed.append(el("p", "mk-about", about(x)));
+    if (x.description) ed.append(descIn("mk-about", x));
     if (x.signIn) ed.append(el("p", "mk-hint", t("Each agent asks you to sign in, in the browser, the first time it uses it.")));
     if (x.name === "magpie-browser") {
       ed.append(el("p", "mk-hint", t("Pick the agents that may use your browser: they act in your tabs, signed in as you are.")));
@@ -11436,8 +11453,7 @@ magpie.plugin("library", (ctx) => {
     meta.append(el("span", "mk-pub", x.source));
     who.append(meta);
     top.append(logo(x.icon, x.source), who);
-    const d = el("p", "mk-desc" + (x.description ? "" : " wait"), x.description || "");
-    d.title = x.description || "";
+    const d = descIn("mk-desc" + (x.description ? "" : " wait"), x, true);
     const foot = el("div", "mk-foot");
     // magpie's own skill has no count until skills.sh lists it
     // a trending skill's recent count isn't all its installs: none is told
@@ -11542,8 +11558,10 @@ magpie.plugin("library", (ctx) => {
       : g.skills.map((x) => ({ key: "m:" + x.skillId, name: x.name, sub: x.description || "", have: !!x.have, as: x.have && x.have !== x.name ? x.have : "" }));
     const syncGo = () => { const n = r.pick.size; go.textContent = n === 1 ? t("Install 1 skill") : t("Install {n} skills", { n }); go.disabled = !n; };
     const list = el("div", "lib-picks");
+    const ticks = new Map(); // each row's box, by its key: Select all ticks them in place
     const drawList = () => {
       list.replaceChildren();
+      ticks.clear();
       const q = r.filter.toLowerCase();
       for (const x of rows()) {
         if (q && !((x.displayName || x.name) + " " + x.name + " " + x.sub).toLowerCase().includes(q)) continue;
@@ -11553,10 +11571,14 @@ magpie.plugin("library", (ctx) => {
         cb.checked = r.pick.has(x.key);
         cb.disabled = x.have;
         cb.onchange = () => { if (cb.checked) r.pick.add(x.key); else r.pick.delete(x.key); draw(); };
+        ticks.set(x.key, cb);
         const w = el("span", "who");
         const name = el("span", "name", x.displayName || x.name);
         if (skillProblem(x)) name.append(frontmatterTag(x));
-        w.append(name, el("span", "sub", x.sub));
+        const sub = el("span", "sub", x.sub);
+        // the market's own words only: a repository's found SKILL.md may be the user's
+        if (x.key.startsWith("m:") && x.sub) aboutIn(sub, x.name, x.sub);
+        w.append(name, sub);
         row.append(cb, w);
         if (x.have && x.as) row.append(tag(t("In the library as {name}", { name: x.as }), "lib-as", t("In the library as {name}", { name: x.as })));
         else if (x.have) row.append(tag(t("in the library"), ""));
@@ -11570,20 +11592,30 @@ magpie.plugin("library", (ctx) => {
     filter.placeholder = t("Filter…");
     filter.oninput = () => { r.filter = filter.value; drawList(); };
     filter.onkeydown = (e) => e.stopPropagation();
+    // The sheet's parts are made once and changed in place: a list put in
+    // again starts at its top, so a box ticked far down the list sent the
+    // reader back to the first skill (cool_zjy on X).
+    const note = el("span", "note");
+    const every = button("", "mk-repoall", () => {
+      const fresh = rows().filter((x) => !x.have), on = !fresh.every((x) => r.pick.has(x.key));
+      for (const x of fresh) on ? r.pick.add(x.key) : r.pick.delete(x.key);
+      for (const [k, cb] of ticks) cb.checked = r.pick.has(k);
+      draw();
+    });
+    const hd = el("div", "lib-probehead");
+    hd.append(note, el("span", "grow"), every);
+    const wait = el("div", "lib-none mk-repowait", t("Looking through the whole repository…"));
+    const err = el("div", "lib-none lib-left mk-repoerr");
+    box.append(hd, filter, list);
     function draw() {
       const rs = rows(), fresh = rs.filter((x) => !x.have);
-      const hd = el("div", "lib-probehead");
-      hd.append(el("span", "note", rs.length === 1 ? t("1 skill in {src}", { src: g.repo }) : t("{n} skills in {src}", { n: rs.length, src: g.repo })), el("span", "grow"));
-      if (fresh.length > 1) {
-        const allOn = fresh.every((x) => r.pick.has(x.key));
-        hd.append(button(allOn ? t("Select none") : t("Select all"), "mk-repoall", () => { for (const x of fresh) allOn ? r.pick.delete(x.key) : r.pick.add(x.key); drawList(); draw(); }));
-      }
-      const parts = [hd];
-      if (rs.length > 8) parts.push(filter);
-      parts.push(list);
-      if (!r.found && !r.error) parts.push(el("div", "lib-none mk-repowait", t("Looking through the whole repository…")));
-      if (r.error) parts.push(el("div", "lib-none lib-left mk-repoerr", t("Only the skills skills.sh lists from it are here: {error}", { error: r.error })));
-      box.replaceChildren(...parts);
+      note.textContent = rs.length === 1 ? t("1 skill in {src}", { src: g.repo }) : t("{n} skills in {src}", { n: rs.length, src: g.repo });
+      every.hidden = fresh.length < 2;
+      every.textContent = fresh.every((x) => r.pick.has(x.key)) ? t("Select none") : t("Select all");
+      filter.hidden = rs.length <= 8;
+      // the waiting line and the error, each there only while it holds
+      if (!r.found && !r.error) { if (!wait.parentNode) list.after(wait); } else wait.remove();
+      if (r.error) { err.textContent = t("Only the skills skills.sh lists from it are here: {error}", { error: r.error }); if (!err.parentNode) box.append(err); } else err.remove();
       syncGo();
     }
     drawList();
@@ -11669,8 +11701,7 @@ magpie.plugin("library", (ctx) => {
     if (x.version) meta.append(el("span", "mk-badge", "v" + x.version));
     who.append(meta);
     top.append(logo(x.icon, x.name), who);
-    const d = el("p", "mk-desc", x.description || "");
-    d.title = x.description || "";
+    const d = descIn("mk-desc", x, true);
     const foot = el("div", "mk-foot");
     if (x.downloads) {
       const n = el("span", "mk-installs");
@@ -11735,8 +11766,7 @@ magpie.plugin("library", (ctx) => {
     if (x.category) meta.append(el("span", "mk-badge", x.category));
     who.append(meta);
     top.append(logo(x.icon, x.title || x.name), who);
-    const d = el("p", "mk-desc", x.description || "");
-    d.title = x.description || "";
+    const d = descIn("mk-desc", x, true);
     const foot = el("div", "mk-foot");
     if (x.repo) foot.append(extLink(x.repo, t("Source")));
     else if (x.homepage) foot.append(extLink(x.homepage, t("Website")));
@@ -11796,9 +11826,9 @@ magpie.plugin("library", (ctx) => {
     head.append(logo(x.icon, x.source), who);
     if (!x.featured) head.append(extLink("https://skills.sh/" + x.source + "/" + x.skillId, "skills.sh"));
     ed.append(head);
-    const about = el("p", "mk-about", x.description || "…");
+    const about = x.description ? descIn("mk-about", x) : el("p", "mk-about", "…");
     ed.append(about);
-    if (!x.description) api("library/market/about", { ids: [x.id] }).then((r) => { x.description = r[x.id] || ""; about.textContent = x.description || t("No description."); }).catch(() => { about.textContent = ""; });
+    if (!x.description) api("library/market/about", { ids: [x.id] }).then((r) => { x.description = r[x.id] || ""; if (x.description) aboutIn(about, x.name, x.description); else about.textContent = t("No description."); }).catch(() => { about.textContent = ""; });
     const src = el("div", "mk-hint");
     src.append(el("span", "", t("From")), extLink("https://github.com/" + x.source, "github.com/" + x.source));
     ed.append(src);

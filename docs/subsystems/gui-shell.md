@@ -1682,11 +1682,18 @@ is gone starts, before its first instruction, while `fork` and `exec`
 still report success. So the handover's `open -n` and the relaunch's
 shell died unseen, the hello wait ran out, relaunch.log was never written,
 and magpie quit with nothing to bring it back. `update.Install` and
-`InstallAsAdmin` move the old app to `.magpie-old/<pid>-<random>` beside
-it. That folder is on the app's own volume, and Stage doesn't clear it.
-Its name isn't an app's (#3965). A copy goes once lsof finds no process
-running a program in its `Contents/MacOS` (`RemoveRetired`, at start and
-every 30 minutes, `KeepRetiredClear`). A `magpie web` started from the
+`InstallAsAdmin` move the old app to `.magpie-old/<n>` beside it, the
+first free number (`retiredPath`; `<pid>-<random>` before, a new path
+each update, #8280). That folder is on the app's own volume, and Stage
+doesn't clear it. Its name isn't an app's (#3965). A copy goes once lsof
+finds no process running a program in its `Contents/MacOS`
+(`RemoveRetired`: at start, every 30 minutes (`KeepRetiredClear`), before
+`Install` picks its place, so an update's copy is `.magpie-old/0` unless
+an older one still runs (`TestRetiredCopyKeepsOneName`), and in the new
+magpie as soon as the one before has exited (`clearOnceGone`,
+`TestRetiredCopyGoesOnceTheOneBeforeQuits`): two versions on the disk is
+what Apple's TN3179 names as a source of odd local network privacy
+behaviour). A `magpie web` started from the
 app runs on as the old version after the app updates. The admin install
 removes the unused copies in its own script, since they are root's. Each
 shell `OpenBeside` and `Relaunch` start writes a byte to fd 3 before
@@ -1695,6 +1702,17 @@ anything else (`startShell`). A shell that ends first, or says nothing in
 `TestInstallKeepsTheAppItRunsFrom`, `TestRetiredKeptWhileRunFrom` and
 `TestRelaunchShellThatNeverRanIsAnError` in
 [`retire_test.go`](../../internal/update/retire_test.go)).
+
+From the moment a handover begins, the old one runs from the copy moved
+aside, and its loops that reach other computers by themselves stop
+(`pauseReaching` in [`reaching.go`](../../internal/gui/reaching.go)): the
+remotes' updates (`provider.KeepRemotesUpdated`), the linked instruction
+sets' sync (which follows a Remote magpie's picks and borrows its skills),
+quota alerts and sign-in alerts. Before, they ran until the ack, and on for
+the up to 15 minutes a handover given up waits (#8280: macOS asked again
+about the local network after every update). A handover that stays
+(neither start ran) runs them again (`resumeReaching`). The gateway's
+requests finish as before.
 
 Once handed over, the old one does nothing beside the new one but finish
 its requests (#4938): its loops end with its backend (`backendCtx`):

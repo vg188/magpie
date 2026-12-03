@@ -621,7 +621,7 @@ func add(ctx context.Context, spec, version string) (Entry, error) {
 	}
 	if IsPath(spec) {
 		t := Target(spec)
-		if _, err := os.Stat(t); err != nil {
+		if _, err := statAt(t, t); err != nil {
 			return Entry{}, err
 		}
 		spec = t
@@ -677,6 +677,8 @@ func add(ctx context.Context, spec, version string) (Entry, error) {
 	}
 	e := Entry{Spec: spec}
 	name := Name(spec)
+	// the plugins listed again: this one, and the one it replaces
+	relist := []string{spec}
 	if i := slices.IndexFunc(l.Plugins, func(x Entry) bool {
 		n, ok := was[x.Spec]
 		if !ok {
@@ -696,6 +698,9 @@ func add(ctx context.Context, spec, version string) (Entry, error) {
 				l.Prefer[id] = spec
 			}
 		}
+		if l.Plugins[i].Spec != spec {
+			relist = append(relist, l.Plugins[i].Spec)
+		}
 		l.Plugins[i] = e
 	} else {
 		l.Plugins = append(l.Plugins, e)
@@ -704,7 +709,7 @@ func add(ctx context.Context, spec, version string) (Entry, error) {
 		return Entry{}, err
 	}
 	settleWaiting()
-	Restart()
+	RestartFor(relist...)
 	return e, nil
 }
 
@@ -718,7 +723,7 @@ var indexFiles = []string{"index.ts", "index.tsx", "index.js", "index.mjs", "ind
 // (bin), an MCP server like magpie-x-search, is installed fine and then
 // never loads (#1327).
 func notPlugin(target string) error {
-	st, err := os.Stat(target)
+	st, err := statAt(target, target)
 	if err != nil || !st.IsDir() || IsPi(target) {
 		return nil
 	}
@@ -743,7 +748,7 @@ func notPlugin(target string) error {
 		Exports json.RawMessage `json:"exports"`
 		Bin     json.RawMessage `json:"bin"`
 	}
-	b, err := os.ReadFile(filepath.Join(target, "package.json"))
+	b, err := readAt(target, filepath.Join(target, "package.json"))
 	if err != nil || json.Unmarshal(b, &pkg) != nil {
 		return nil
 	}
@@ -751,7 +756,7 @@ func notPlugin(target string) error {
 		return nil
 	}
 	for _, f := range indexFiles {
-		if _, err := os.Stat(filepath.Join(target, f)); err == nil {
+		if _, err := statAt(target, filepath.Join(target, f)); err == nil {
 			return nil
 		}
 	}
@@ -853,7 +858,7 @@ func Remove(ctx context.Context, name string) error {
 			_ = removeDep(ctx, bun, Name(e.Spec))
 		}
 	}
-	Restart()
+	RestartFor(e.Spec)
 	return nil
 }
 
@@ -875,7 +880,7 @@ func SetOff(name string, off bool) error {
 	if err := save(l); err != nil {
 		return err
 	}
-	Restart()
+	RestartFor(l.Plugins[i].Spec)
 	return nil
 }
 
@@ -962,7 +967,7 @@ func SetOptions(name string, opts map[string]any) error {
 	if err := save(l); err != nil {
 		return err
 	}
-	Restart()
+	RestartFor(l.Plugins[i].Spec)
 	return nil
 }
 
@@ -1196,12 +1201,12 @@ const piAgent = "@earendil-works/pi-coding-agent"
 // IsPi is whether the plugin at target is pi's (a pi package or
 // extension) rather than OpenCode's, as host.js's pi.js tells them.
 func IsPi(target string) bool {
-	st, err := os.Stat(target)
+	st, err := statAt(target, target)
 	if err != nil {
 		return false
 	}
 	if !st.IsDir() {
-		b, err := os.ReadFile(target)
+		b, err := readAt(target, target)
 		if err != nil {
 			return false
 		}
@@ -1213,7 +1218,7 @@ func IsPi(target string) bool {
 		}
 		return false
 	}
-	b, err := os.ReadFile(filepath.Join(target, "package.json"))
+	b, err := readAt(target, filepath.Join(target, "package.json"))
 	if err != nil {
 		return false
 	}
@@ -1250,7 +1255,7 @@ func ensurePi(ctx context.Context, target string) error {
 	if _, err := os.Stat(filepath.Join(Dir(), "node_modules", piAgent, "package.json")); err == nil {
 		return nil
 	}
-	if _, err := os.Stat(filepath.Join(target, "node_modules", piAgent, "package.json")); err == nil {
+	if _, err := statAt(target, filepath.Join(target, "node_modules", piAgent, "package.json")); err == nil {
 		return nil
 	}
 	return install(ctx, piAgent)
@@ -1361,14 +1366,15 @@ func dlEnv() []string { return netproxy.EnvDownloads(os.Environ()) }
 // Version is the version of the package spec installed (or checked out
 // at its path), "" when there is none.
 func Version(spec string) string {
-	dir := Target(spec)
-	if fi, err := os.Stat(dir); err == nil && !fi.IsDir() {
+	target := Target(spec)
+	dir := target
+	if fi, err := statAt(target, dir); err == nil && !fi.IsDir() {
 		dir = filepath.Dir(dir)
 	}
 	var pj struct {
 		Version string `json:"version"`
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil && json.Unmarshal(b, &pj) == nil {
+	if b, err := readAt(target, filepath.Join(dir, "package.json")); err == nil && json.Unmarshal(b, &pj) == nil {
 		return pj.Version
 	}
 	return ""
@@ -1380,14 +1386,15 @@ func PackageName(spec string) string {
 	if !IsPath(spec) {
 		return Name(spec)
 	}
-	dir := Target(spec)
-	if fi, err := os.Stat(dir); err == nil && !fi.IsDir() {
+	target := Target(spec)
+	dir := target
+	if fi, err := statAt(target, dir); err == nil && !fi.IsDir() {
 		dir = filepath.Dir(dir)
 	}
 	var pj struct {
 		Name string `json:"name"`
 	}
-	if b, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil && json.Unmarshal(b, &pj) == nil && pj.Name != "" {
+	if b, err := readAt(target, filepath.Join(dir, "package.json")); err == nil && json.Unmarshal(b, &pj) == nil && pj.Name != "" {
 		return pj.Name
 	}
 	return spec

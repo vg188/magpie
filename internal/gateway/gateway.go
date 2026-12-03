@@ -1205,7 +1205,7 @@ func (s *Server) Handler() http.Handler {
 	// agent's Retry-After is bounded on the way out (retryCapped); a
 	// caller the gateway is shared with isn't told how it was routed
 	// (routingUntold)
-	return socketEntry(s.dumpFirst(retryCapped(s.counted(headerLogged(holdCatalog(corsGuard(callerGuard(routingUntold(readOnlyGuard(mux, keySurfaceGuard(mux, withCaller(keptBodyRequests(keyLimited(agentHeld(s.keySessions(mux, s.keySlots(mux, mux)))))))))))))))))
+	return socketEntry(s.dumpFirst(retryCapped(s.counted(headerLogged(holdCatalog(corsGuard(callerGuard(routingUntold(readOnlyGuard(mux, keySurfaceGuard(mux, withCaller(keptBodyRequests(keyLimited(remoteHeld(agentHeld(s.keySessions(mux, s.keySlots(mux, mux))))))))))))))))))
 }
 
 // routes are the client APIs, each by its pattern: readOnlyGuard reads
@@ -7629,7 +7629,7 @@ func (s *Server) forwardOnce(ctx context.Context, p provider.Provider, to provid
 	}
 	if provider.OpenCodeURL(req.URL.String()) {
 		if zenFree {
-			// only what OpenCode 2.2.5 sends its gateway: an agent's own
+			// only what OpenCode 2.4.4 sends its gateway: an agent's own
 			// headers (Claude Code's x-stainless-*, Codex's originator)
 			// would mark the request as not OpenCode's (#3491)
 			kept := http.Header{}
@@ -7693,6 +7693,9 @@ func (s *Server) forwardOnce(ctx context.Context, p provider.Provider, to provid
 		passOnCaller(ctx, req)
 		passOnUA(req, ua)
 		markSearching(ctx, req)
+		if err := passOnHold(ctx, req, p); err != nil {
+			return nil, err
+		}
 	}
 	if err := signer.Sign(ctx, req, to, body); err != nil {
 		return nil, err
@@ -7727,6 +7730,12 @@ func (s *Server) forwardOnce(ctx context.Context, p provider.Provider, to provid
 		// a turn goes zstd-compressed, as Codex's own client sends it;
 		// sent plain, ChatGPT answered a 1.1 MB one 503 (ylorn on X)
 		sent = provider.CodexCompressed(req, body)
+	}
+	if provider.OpenCodeURL(req.URL.String()) {
+		// gzipped, as OpenCode 2.4.3 and later send their gateway every
+		// body: a plain one under 2.4's User-Agent is no OpenCode's
+		// (opencode_gzip.go; CorrectRoad on X)
+		sent = provider.OpenCodeCompressed(req, body)
 	}
 	// the bytes go on the wire whether the vendor answers or not, counted
 	// for the request's ledger row (#4456)
@@ -7979,8 +7988,13 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 	// a Messages client that asked for one body, of a remote magpie:
 	// asked streamed, so a proxy in front of it (a Cloudflare Tunnel's 524
 	// at about 100s) sees the remote's keepalives while the model is
-	// quiet, and the stream gathered into the body (gatherMessages, #8484)
-	wholeMessages := proto == provider.Anthropic && p.IsRemoteMagpie() && !streamOf(body)
+	// quiet, and the stream gathered into the body (gatherMessages, #8484).
+	// So is magpie's searcher (searching, search.go's searchWith): a relay
+	// that only streams wrote its search's server_tool_use and
+	// web_search_tool_result blocks into a stream alone, and answered
+	// stream:false with the text, so the pages found were lost (#8772);
+	// others turn stream:false away or answer it with nothing
+	wholeMessages := proto == provider.Anthropic && (p.IsRemoteMagpie() || searching(r.Context())) && !streamOf(body)
 	if wholeMessages {
 		body = withFields(body, map[string]any{"stream": true})
 	}

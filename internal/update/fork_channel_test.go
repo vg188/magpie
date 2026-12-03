@@ -44,7 +44,7 @@ func ownForkRelease(t *testing.T, key ed25519.PrivateKey, version string) *Relea
 	sig := ed25519.Sign(key, []byte("magpie release "+version+"\n"+sums))
 	return &Release{
 		Version: version, Notes: "Own release\n" + zhMarker + "\n独立发布",
-		URL: "https://github.com/vg188/magpie-releases/releases/tag/v" + version,
+		URL:    "https://github.com/vg188/magpie-releases/releases/tag/v" + version,
 		Assets: map[string]Asset{name: {URL: "https://github.com/vg188/magpie-releases/releases/download/v" + version + "/" + name}},
 		Signed: &Signed{Sums: sums, Sig: base64.StdEncoding.EncodeToString(sig)},
 	}

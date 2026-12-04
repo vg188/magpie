@@ -59,6 +59,10 @@ CASES = [
         "internal/gateway/gateway.go": lambda s: replace(s,
             'if hw.stuck != "" && (!custom || hw.passing || hw.ended) {', 'if hw.stuck != "" {'),
     }, "^TestCustomRetryUntilCancellationRetriesQuietTimeoutBeforeContent$", "quiet timeout bypassed the user's retry rule"),
+    ("quiet-timeout-forwarding", {
+        "internal/gateway/retry_policy.go": lambda s: replace(s,
+            'if h.slow || h.stuck != "" {', 'if h.slow {'),
+    }, "^TestCustomRetryQuietTimeoutForwarding$", "quiet timeout released an unfinished successful stream"),
     ("bounded-trace", {
         "internal/gateway/retry_policy.go": lambda s: replace(s,
             "if untilCanceled && len(r.Tries) >= customRetryTraceLimit {", "if false {"),

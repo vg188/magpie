@@ -162,7 +162,9 @@ func customErrorText(p provider.Provider, model string, status int, d customDeci
 // requested. Once keepalives sent the headers, the error stays in that stream.
 func customErrorTo(w http.ResponseWriter, kept *keptAlive, from provider.Protocol, p provider.Provider, model string, h *holdWriter, status int, d customDecision) (int, string, string) {
 	if d.response == nil {
-		if h.slow {
+		// Gateway timeouts have no vendor error body to release. Do not
+		// forward the unfinished HTTP 200 stream held before the timeout.
+		if h.slow || h.stuck != "" {
 			failTo(w, kept, from, status, d.message)
 		} else {
 			h.release()

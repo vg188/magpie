@@ -533,3 +533,35 @@ func TestCustomRetryUntilCancellationRetriesQuietTimeoutBeforeContent(t *testing
 		t.Fatalf("quiet timeout bypassed the user's retry rule: %s (calls %d)", w.Body, n.Load())
 	}
 }
+
+// A timeout before content has no vendor failure to preserve. Forwarding it,
+// with or without earlier keepalives, must not release the unfinished 200.
+func TestCustomRetryQuietTimeoutForwarding(t *testing.T) {
+	const quiet = "Relay sent nothing for 1s; the request was ended"
+	for _, proto := range []provider.Protocol{provider.Chat, provider.Anthropic, provider.Responses, provider.Gemini} {
+		for _, sent := range []bool{false, true} {
+			t.Run(string(proto)+"/"+strconv.FormatBool(sent), func(t *testing.T) {
+				w := httptest.NewRecorder()
+				if sent {
+					w.Header().Set("Content-Type", "text/event-stream")
+					w.WriteHeader(http.StatusOK)
+					w.WriteString(": keepalive\n\n")
+				}
+				h := newHoldWriter(w, true)
+				h.status, h.stream, h.stuck = http.StatusOK, true, quiet
+				h.header.Set("Content-Type", "text/event-stream")
+				h.held.WriteString(`data: {"id":"unfinished"}` + "\n\n")
+				p := provider.Provider{Name: "Relay"}
+				d := customDecision{action: "pass", message: quiet}
+				status, _, _ := customErrorTo(w, &keptAlive{sent: sent, model: "relay/m", proto: proto}, proto, p, "m", h, http.StatusGatewayTimeout, d)
+				want := http.StatusGatewayTimeout
+				if sent {
+					want = http.StatusOK
+				}
+				if status != http.StatusGatewayTimeout || w.Code != want || !strings.Contains(w.Body.String(), quiet) || strings.Contains(w.Body.String(), "unfinished") {
+					t.Fatalf("quiet timeout released an unfinished successful stream: status %d, HTTP %d, body %s", status, w.Code, w.Body)
+				}
+			})
+		}
+	}
+}

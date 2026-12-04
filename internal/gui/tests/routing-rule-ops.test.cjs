@@ -117,8 +117,9 @@ async function press(page, x, still) {
   }
   await page.waitForTimeout(300); // the page settled (WebKit's folds)
   const before = still && await scrolled(page);
-  const b = await x.boundingBox();
-  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2);
+  // A raw point can go stale during WebKit reflow after the wheel. The
+  // real locator click waits for stable geometry and rechecks its target.
+  await x.click();
   if (still) {
     await page.waitForTimeout(300);
     assert.equal(await scrolled(page), before, "a click never moves the page");

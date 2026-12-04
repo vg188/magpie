@@ -89,13 +89,13 @@ Rule-mode verification connects mock vendors to actual HTTP gateway listeners,
 covering selected/default destinations, rejection, JSON and SSE, explicit unary
 compaction, severed 200 replies and cancellation. Its negative guards remove each
 selection/default/key/budget/compaction protection and require the matching
-behavioral failure. The routing page suite includes official Smart create, and
-upstream page regressions cover the model-name, key-name, sidebar, panel and
-session changes included in the December 4 source sync, plus the later panel
-alignment, quota-bar, forwarded-artifact, privacy-device and shared-instructions
-regressions, plus Smart edit, group-width/savings, drag cursors and chat key/header
-checks from the final source sync. Rule-mode JSON/SSE destination checks also exercise the imported
-Interactions API through the same gateway selection path. These are verification
+behavioral failure. The routing page suite includes Smart create/edit, shared-group mappings,
+shared savings-card folds and pictures, group widths and plan-bar alignment.
+Upstream page regressions cover model/key names and picks, remote local models,
+sidebars and panels, Sessions and Usage scopes, forwarded artifacts, privacy,
+shared instructions and Library plugin updates. Rule-mode JSON/SSE destination
+checks also exercise the imported Interactions API through the same gateway
+selection path. These are verification
 jobs only: they never publish, install or rewrite a live provider configuration.
 
 Listener startup and same-port rebind regressions run with 20 race

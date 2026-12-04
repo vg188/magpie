@@ -93,6 +93,11 @@ type modelJSON struct {
 	// (catalog.Model.RoutingGroup), which the editor draws first under
 	// Routing groups, not by a maker its name looks like (maohy915 on X)
 	Route bool `json:"route,omitempty"`
+	// Local: a server on a computer of the Remote magpie's user runs it
+	// there, as its list said (catalog.Model.Local), which the editor
+	// draws after the routing groups under that server's name (By), not
+	// among the makers (maohy915 on X)
+	Local bool `json:"local,omitempty"`
 	// Released is the day it came out, its list's or else models.dev's
 	// (catalog.ReleasedOf): a maker's models are drawn the newest first
 	// (elis_pina on X); "" when neither dates it
@@ -1012,6 +1017,10 @@ type providersJSON struct {
 	PluginPartners []pluginPartnerJSON `json:"pluginPartners,omitempty"`
 	Excluded       []excludedJSON      `json:"excluded"` // sign-ins magpie found but will not share
 	Gateway        gatewayJSON         `json:"gateway"`
+	// Deciders are the decision models magpie offers, as a routing
+	// group's pickers offer them (deciderRefs): a model's Effort is
+	// decided by one of them
+	Deciders []modelRef `json:"deciders"`
 	// CodexDaemon is the account Codex's background app-server is still
 	// signed in to after Codex was switched to another; "" when none is
 	// left behind (provider.CodexDaemonStale).
@@ -1530,6 +1539,7 @@ func providerInfoWith(p provider.Provider, ls provider.Listing, agents []agentUs
 				// drawn first, with no maker (modelOrder)
 				j.Route, j.Maker, j.Released = true, "", ""
 			}
+			j.Local = m.Local != "" && !m.RoutingGroup() && m.By != ""
 		}
 		if api, ok := p.ModelAPI(m.ID); ok {
 			j.API = string(api)
@@ -1901,6 +1911,7 @@ func providersState() providersJSON {
 		s.Excluded = append(s.Excluded, e)
 	}
 	findGroup := groupsOnce(provider.GroupFinder())
+	s.Deciders = deciderRefs(nil)
 	uses := agentUses(agents, findGroup)
 	desktop := desktopNumbers(uses)
 	have := map[string]bool{}

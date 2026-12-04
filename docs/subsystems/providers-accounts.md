@@ -297,7 +297,15 @@ conversation picks omit them. What a routing group's pickers, templates and
 the TUI offer is `OfferedDeciders`: with picks saved, only the picked
 decision models plus any a group names already, as the provider editor
 shows the rest unpicked (coeo91 on Discord: two free OpenRouter models
-picked, OpenRouter's decision models still offered beside them). A
+picked, OpenRouter's decision models still offered beside them). The
+pickers take it as `PickerDeciders`, which keeps one a group or a model's
+Effort names, and the GUI gets that one list as `deciders` on both
+`/api/groups` and `/api/providers` (`deciderRefs`): a model's Effort in
+Model settings offers it as a routing group's Decided by does. Effort made
+its own list from each provider's models before, and left out a Jev a
+gateway serves beside its chat models (Vercel AI Gateway's), which the
+groups offered (GoldenLoaf12h on X; `TestProvidersOfferTheGroupsDeciders`,
+`TestPickerDecidersKeepEffortPicks`). A
 vendor's own one decision model beside its chat models (`bailianApart`: a
 Bailian plan's, Ark's pay as you go) is no list to pick from, and is
 offered whatever the picks. Only remote decision entries use `entryFor`
@@ -661,6 +669,16 @@ A routing group's row also names, as `magpie_cards`, its members'
 providers as that magpie's quota cards go by, kept as `Cards` and
 `CardsTold` (at most 64, each a provider path; see the remote cards row
 above).
+A model a server on the user's computer runs there (its provider a
+`KindLocal` preset such as Ollama or LM Studio, or, for its own Remote
+magpie's, what that one's list said, through the chain) also names, as
+`magpie_local`, that server's logo (`Entry.LocalServer`; a picture of the
+user's own is sent as the preset's), kept as the model's `Local`: a
+logo's name, `generic` for any other string, nothing for any other value
+(`localLogo`). The GUI draws such a Remote's models apart (see
+[GUI shell](gui-shell.md)); a remote older than the field names none, and
+its models stay with its others (`TestListTellsLocalServer`,
+`TestFetchKeepsLocalServer`).
 A Remote magpie set `upstreamProviders` (the editor's *Model names* tick,
 `magpie provider set <id> upstream-providers=on`; lcc580 on X) names each
 of its models by it, whatever either magpie's *Provider in model names*:

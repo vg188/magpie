@@ -319,6 +319,8 @@ jobs:
               internal/gui/tests/group-import-near.test.cjs
               internal/gui/tests/group-share.test.cjs
               internal/gui/tests/routing-saved-fold.test.cjs
+              internal/gui/tests/routing-noplan-fold.test.cjs
+              internal/gui/tests/routing-saved-sharecard.test.cjs
               internal/gui/tests/group-template.test.cjs
               internal/gui/tests/group-fold.test.cjs
               internal/gui/tests/group-member-name-room.test.cjs
@@ -358,6 +360,15 @@ jobs:
               internal/gui/tests/sessions-first-read-once.test.cjs
               internal/gui/tests/signin-gone.test.cjs
               internal/gui/tests/usage-head-inset.test.cjs
+              internal/gui/tests/library-plugin-update.test.cjs
+              internal/gui/tests/model-effort-by.test.cjs
+              internal/gui/tests/remote-local-apart.test.cjs
+              internal/gui/tests/usage-tab-scope.test.cjs
+              internal/gui/tests/sessions-in-range.test.cjs
+              internal/gui/tests/sessions-paging.test.cjs
+              internal/gui/tests/sessions-spoke-not-spent.test.cjs
+              internal/gui/tests/tray-totals.test.cjs
+              internal/gui/tests/usage-ledger-chart.test.cjs
               internal/gui/tests/library-instr-one-row.test.cjs
               internal/gui/tests/privacy-model-device.test.cjs
               internal/gui/tests/model-picker-only.test.cjs

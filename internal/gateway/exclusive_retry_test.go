@@ -159,7 +159,10 @@ func TestCustomRetryExclusiveLateStreamReturnsToSameMember(t *testing.T) {
 	exclusiveProvider(t, "a", provider.Chat, a)
 	exclusiveProvider(t, "b", provider.Chat, b)
 	exclusiveGroup(t, exclusiveRules())
-	customPolicyOn(t, "a", testCustomPolicy(502, 1, "fallback"))
+	policy := testCustomPolicy(502, 1, "fallback")
+	policy.UntilCanceled = true
+	policy.Rules[0].DelayMS, policy.Rules[0].MaxDelayMS = 100, 100
+	customPolicyOn(t, "a", policy)
 	s := New()
 	post := func() string {
 		r := httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(strings.Replace(exclusiveNormal, `"messages"`, `"stream":true,"messages"`, 1)))
@@ -590,5 +593,37 @@ func TestCustomRetryLateStreamRetryModesAreOptIn(t *testing.T) {
 				t.Fatalf("late-stream rest changed outside the chosen retry mode: until %v, body %s, route %+v", until, w.Body, r)
 			}
 		})
+	}
+}
+
+// The allow-list does not change a finite error policy. Its permitted fallback
+// can take the client's next request after the first member's late rest.
+func TestCustomRetryExclusiveFiniteLateFailureKeepsAllowedFallbacks(t *testing.T) {
+	fresh(t)
+	partial := sse(`data: {"id":"one","choices":[{"index":0,"delta":{"role":"assistant","content":"half"}}]}`,
+		`data: {"error":{"message":"connection lost mid-reply (unexpected EOF)"}}`)
+	a := &exclusiveUpstream{replies: []reply{{200, "text/event-stream", partial}}}
+	b := &exclusiveUpstream{replies: []reply{{200, "", chatOK}}}
+	c := &exclusiveUpstream{replies: []reply{{200, "", chatOK}}}
+	exclusiveProvider(t, "a", provider.Chat, a)
+	exclusiveProvider(t, "b", provider.Chat, b)
+	exclusiveProvider(t, "c", provider.Chat, c)
+	if err := provider.SaveGroup(provider.Group{ID: "g", Name: "G", Members: []string{"a/m", "b/m", "c/m"}, Routing: provider.Ordered,
+		Affinity: provider.AffinityOff, FirstToken: provider.FirstTokenWait, Patience: provider.PatienceOff,
+		Rules: []provider.Rule{{Use: "a/m", More: []string{"b/m"}, Only: true, Where: []provider.Cond{{Field: "tokens", Op: "gte", Value: "0"}}}}}); err != nil {
+		t.Fatal(err)
+	}
+	customPolicyOn(t, "a", testCustomPolicy(502, 1, "fallback"))
+	s := New()
+	body := strings.Replace(exclusiveNormal, `"messages"`, `"stream":true,"messages"`, 1)
+	if _, out := postAs(t, s, "s1", body); !strings.Contains(out, "half") || a.n.Load() != 1 || b.n.Load() != 0 || c.n.Load() != 0 {
+		t.Fatalf("finite late reply was replayed: %s (a %d b %d c %d)", out, a.n.Load(), b.n.Load(), c.n.Load())
+	}
+	first := lastRoute(s)
+	if first.Tries[0].Rest == nil || !restedAny("a") {
+		t.Fatalf("exclusive allow-list changed the finite retry policy's rest: %+v", first)
+	}
+	if _, out := postAs(t, s, "s1", body); !strings.Contains(out, "hello") || a.n.Load() != 1 || b.n.Load() != 1 || c.n.Load() != 0 {
+		t.Fatalf("finite retry escaped its allowed fallback: %s (a %d b %d c %d)", out, a.n.Load(), b.n.Load(), c.n.Load())
 	}
 }

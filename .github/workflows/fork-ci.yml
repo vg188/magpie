@@ -334,6 +334,11 @@ jobs:
               internal/gui/tests/panel-artifacts.test.cjs
               internal/gui/tests/panel-usage.test.cjs
               internal/gui/tests/sessions-said.test.cjs
+              internal/gui/tests/artifacts-page.test.cjs
+              internal/gui/tests/panel-routing-left.test.cjs
+              internal/gui/tests/routing-plan-bar-alike.test.cjs
+              internal/gui/tests/routing-group-planbars.test.cjs
+              internal/gui/tests/routing-group-remote-plans.test.cjs
             )
             if [[ "$UI_ONLY" != true ]]; then files+=(
               internal/gui/tests/agy-unleveled.test.cjs

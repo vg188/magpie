@@ -1111,6 +1111,8 @@ func (s *Server) ListenAndServe(ctx context.Context) error {
 		bg.Go("provider.KeepQoderCheckedIn", func() { provider.KeepQoderCheckedIn(ctx) })
 		// and the accounts of the plugins that check in themselves
 		bg.Go("provider.KeepPluginsCheckedIn", func() { provider.KeepPluginsCheckedIn(ctx) })
+		// and the relays' accounts whose daily check-in the user turned on
+		bg.Go("provider.KeepRelaysCheckedIn", func() { provider.KeepRelaysCheckedIn(ctx) })
 		// and counts the calls those plugins' accounts made outside magpie
 		// (Cursor's editor and cursor-agent) on the Usage page
 		bg.Go("usage.KeepOutsideCallsRead", func() { usage.KeepOutsideCallsRead(ctx) })
@@ -2068,6 +2070,11 @@ func drawerObjects(r *http.Request) []map[string]any {
 				ends = append(ends, "image-edit")
 			}
 			o["supported_endpoint_types"] = ends
+			// one Automatic never draws with here (a WorkBuddy plan's,
+			// each image its credits), so another magpie's doesn't either
+			if drawsWorkBuddy(p) || m.PickedOnly {
+				o["magpie_picked_only"] = true
+			}
 			out = append(out, o)
 		}
 	}
@@ -2092,12 +2099,17 @@ func videomakerObjects(r *http.Request) []map[string]any {
 				continue
 			}
 			name, label := named(p.ID+"/"+m.ID, cmp.Or(m.Name, m.ID), p.Name)
-			out = append(out, map[string]any{"id": p.ID + "/" + m.ID, "object": "model", "type": "model", "kind": "video", "created": 0,
+			o := map[string]any{"id": p.ID + "/" + m.ID, "object": "model", "type": "model", "kind": "video", "created": 0,
 				"owned_by": p.ID, "display_name": name, "magpie_label": label,
 				"output_modalities":        []string{"video"},
 				"modalities":               map[string]any{"input": []string{"text", "image"}, "output": []string{"video"}},
 				"supported_endpoint_types": []string{"openai-video"},
-				"magpie_via":               catalog.ViaHere(m.Via)})
+				"magpie_via":               catalog.ViaHere(m.Via)}
+			// as drawerObjects' rows say it
+			if filmsWorkBuddy(p) || m.PickedOnly {
+				o["magpie_picked_only"] = true
+			}
+			out = append(out, o)
 		}
 	}
 	return out

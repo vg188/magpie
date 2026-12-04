@@ -153,7 +153,7 @@ async function api(path, body, heads, signal) {
   const text = await res.text();
   let data;
   try { data = text ? JSON.parse(text) : null; } catch {
-    throw new Error(notJSON(res, text));
+    throw Object.assign(new Error(notJSON(res, text)), { status: res.status });
   }
   // a state sends each fields' option list once, as indexes into its
   // options, "*" for a fastFor of the agent's own (shareOptions,
@@ -441,12 +441,21 @@ function status(msg, kind = "", ms = kind === "err" ? 8000 : 3500) {
   s.classList.toggle("lift", !!msg && (!m.hidden && !m.classList.contains("out") || s.scrollWidth > s.clientWidth));
   clearTimeout(status.t);
   if (!msg) return;
-  // as long as a long one takes to read, 15s at most (water5433), and while the pointer is on it
   const end = (w) => status.t = setTimeout(() => { s.textContent = ""; s.className = "status"; }, w);
   s.onmouseenter = () => clearTimeout(status.t);
   s.onmouseleave = () => end(2000);
-  end(Math.max(ms, Math.min(msg.length * 80, 15000)));
+  end(statusShown(msg, ms));
 }
+// listChangeSaid: how a fetched list differs from the one before (provider.ListChange), none on a first fetch
+function listChangeSaid(c) {
+  if (!c) return [];
+  const a = c.added?.length || 0, d = c.removed?.length || 0, out = [];
+  if (a) out.push(t(a === 1 ? "1 new model" : "{n} new models", { n: a }));
+  if (d) out.push(t(d === 1 ? "1 fewer model" : "{n} fewer models", { n: d }));
+  return out.length ? out : [t("same as last time")];
+}
+// as long as a long one takes to read, 15s at most (water5433), and while the pointer is on it
+function statusShown(msg, ms) { return Math.max(ms, Math.min(msg.length * 80, 15000)); }
 
 // ---------- agents view ----------
 
@@ -10211,6 +10220,9 @@ function drawEditor(p, presetID) {
     advIn.append(label, wrap);
   }
 
+  // a relay's daily check-in (dsl_492), drawn by checkinnow.js
+  if (p?.takesCheckin) { const at = advIn.appendChild(new Comment()); import("./checkinnow.js").then(() => at.replaceWith(...relayCheckinField(p.id)), statusErr); }
+
   // a Step Plan's windows are told to its key where StepFun's API tells
   // them (keyReads), with nothing to sign in to but a sign-in kept from
   // before, to sign out; else only to a StepFun sign-in
@@ -11840,7 +11852,10 @@ function renderModels(p) {
       // named by the provider serving it there (lcc580 on X); under id
       // (#8645), by the id an agent asks for it by
       const up = own.upstreamProviders && first.by && !(name && mode === "own") && mode !== "id";
-      let label = up ? suffixed(name || first.plain || base, (p.name || p.id) + " › " + first.by, false, mode === "first" ? mode : "on") : mode === "id" && !name ? p.id + "/" + first.id : suffixed(base, p.name || p.id, !!name, mode);
+      // another model listed by its name: told apart by the provider under
+      // Off too (provider.LabelsFor), as its name is saved
+      const twin = first.twin && prefs[first.id]?.name === undefined && /^o[fw]/.test(mode);
+      let label = up ? suffixed(name || first.plain || base, (p.name || p.id) + " › " + first.by, false, mode === "first" ? mode : "on") : mode === "id" && !name ? p.id + "/" + first.id : suffixed(base, p.name || p.id, !!name, twin ? "on" : mode);
       // a remote magpie's model: its name there (ARNO)
       if (!up && !name && first.plain && label === base) label = first.plain;
       sfxSaid.textContent = t("Agents’ lists show “{label}”", { label });
@@ -12297,7 +12312,9 @@ function renderModels(p) {
     refresh.classList.add("busy");
     try {
       const r = await api("provider/models", { ...asTyped(), id: p.id });
-      status(t("{p}: {n} models", { p: p.name, n: r.count }), "ok");
+      // and how it differs from the list before, a second longer to read it (chen on Discord)
+      const said = [t("{p}: {n} models", { p: p.name, n: r.count }), ...listChangeSaid(r.change)].join(" · ");
+      status(said, "ok", statusShown(said, 3500) + 1000);
       // picks the vendor dropped leave this editor's draft too, or Save put them back
       if (r.dropped?.length && editing === p.id && draft) draft.chosen = draft.chosen.filter((x) => !r.dropped.includes(x));
       // the redraw keeps the draft and its picks (#464)
@@ -12871,7 +12888,14 @@ async function followSignIn(id) {
   while (signing?.id === id && signingOpen()) {
     await new Promise((r) => setTimeout(r, 800));
     let st;
-    try { st = await api("signin/" + id); } catch { continue; }
+    try { st = await api("signin/" + id); } catch (e) {
+      // magpie has no such sign-in any more (its 404 is plain text): it
+      // restarted, or another sign-in to the same subscription took its
+      // place. Asking again would spin forever (Bjing on Discord).
+      if (e.status != 404 || signing?.id != id) continue;
+      signing = { ...signing, state: "failed", error: t("magpie stopped waiting for this sign-in: it restarted, or another sign-in to this subscription took its place. Try again.") };
+      return renderProviders();
+    }
     if (signing?.id !== id) continue;
     if (st.state === "waiting" || st.state === "installing") {
       // the CLI it needed is in: now the vendor's page can open
@@ -14641,9 +14665,12 @@ async function refreshLanes() {
 // The vendor's count, if any, stands before the percentage.
 let quotaLeft = false;
 function to100(v) { return Math.max(0, Math.min(100, v)); }
-// quotaNoShare: no share was said (0 is one, absent is not, #3650), or the
-// window is a wallet's balance (#3950): its text or figure is all there is
-function quotaNoShare(w) { return !!w.text || w.used == null || w.balance != null; }
+// quotaNoShare: no share was said (0 is one, absent is not, #3650), the
+// window is a wallet's balance (#3950): its text or figure is all there
+// is, or it has started again since the reading kept for it and nothing
+// has read it since (notReadSince): its used 0 is routing's, not a share
+// (plugins#1923, a 5 hours at 56% read as 100% left)
+function quotaNoShare(w) { return !!w.text || w.used == null || w.balance != null || !!w.notReadSince; }
 function spanBtn(b) {
   b.tabIndex = 0;
   b.setAttribute("role", "button");
@@ -14652,7 +14679,7 @@ function spanBtn(b) {
 }
 function tipLines(...a) { return a.filter(Boolean).join("\n"); }
 function quotaFill(w) {
-  if (w.used == null) return 0;
+  if (w.used == null || w.notReadSince) return 0;
   const used = Math.round(to100(w.used));
   return quotaLeft ? 100 - used : used;
 }
@@ -14665,6 +14692,8 @@ function quotaText(w) {
   if (w.balance != null) return t("{n} left", { n: w.shown || (countFormat.format(w.balance) + " " + t(w.unit || "")).trim() });
   // a text row used 100 is Claude's overages (claudeOveragesWindow): "In use", said in the reader's language
   if (w.text && w.used >= 100) return t("In use");
+  // started again at its reset since it was read: unknown, never "100% left"
+  if (w.notReadSince) return t("Reset {when}, not read since", { when: resetClock(new Date(w.notReadSince)) });
   // a Text row's display is said in the reader's language (the image row's "Used up" and "Unknown", #6160)
   if (quotaNoShare(w)) return t(w.display || "No allowance reported");
   const used = to100(w.used);
@@ -17874,7 +17903,7 @@ function asOfText(q, short = false) {
   const text = short ? t("As of {when}", { when: stamp(q.asOf) })
     : t(q.readWhenAsked ? "As of {when}" : q.readDeferred ? "As of {when} — not refreshed this time" : "As of {when} — couldn't be read just now", { when: new Date(q.asOf).toLocaleString(intlLang()) })
       + (said && q.readError ? " · " + (agyReason(q.readError) || q.readError) : "");
-  return q.windows?.some((w) => w.resetsAt && new Date(w.resetsAt).getTime() <= Date.now())
+  return q.windows?.some((w) => w.notReadSince || w.resetsAt && new Date(w.resetsAt).getTime() <= Date.now())
     ? text + " · " + t("A cached window has expired; current allowance is unknown") : text;
 }
 
@@ -17923,9 +17952,11 @@ function panelQuotaCard(q, first = false) {
   const balance = q.balance && balanceRow(q, "What is left on the account besides its windows", false);
   // a pool's 5-hour and weekly rings, every pool's (a third pool once left
   // Claude's out: 01huadalang on Discord), else three
-  const fam = familyWindows(q.windows.filter((w) => !w.unlimited && !quotaNoShare(w)));
+  // a window not read since its reset keeps its ring, dialled "—"
+  const ringed = (w) => !w.unlimited && (!quotaNoShare(w) || !!w.notReadSince);
+  const fam = familyWindows(q.windows.filter(ringed));
   const says = (f) => q.windows.filter(f).map((w) => winName(w) + " " + quotaText(w)).join(" · ");
-  const tx = says(quotaNoShare), wallets = says((w) => w.balance != null);
+  const tx = says((w) => quotaNoShare(w) && !w.notReadSince), wallets = says((w) => w.balance != null);
   if (!fam.length && (tx || q.windows.some((w) => w.unlimited))) {
     card.append(pqLine(tx || t("Unlimited"), q));
     if (balance) card.append(balance);
@@ -17942,7 +17973,7 @@ function panelQuotaCard(q, first = false) {
       const n = i || w.members ? ringName(w) + " " : "";
       return n + (at <= Date.now() || !n ? resetText(at) : resetClock(at));
     }).join(" · ")
-    : ws.some((w) => w.used > 0) ? "" : t("Not used yet"));
+    : ws.some((w) => w.used > 0 || w.notReadSince) ? "" : t("Not used yet"));
   // the first window's own pace too, while its line is drawn and the
   // deadline named is that window's alone (#2079)
   const line = quotaRange !== "off" && begun.length === 1 && begun[0] === ws[0] && !ws[0].tiers ? quotaWindowLine(q, ws[0]) : null;
@@ -17955,7 +17986,7 @@ function panelQuotaCard(q, first = false) {
     const r = el("span", "pq-ring" + (used >= 90 ? " full" : ""));
     const dial = el("span", "pq-dial");
     dial.style.setProperty("--p", quotaFill(w));
-    dial.append(el("b", "", quotaFill(w) + "%"));
+    dial.append(el("b", "", w.notReadSince ? "—" : quotaFill(w) + "%"));
     // how much of the window's time has gone by, a tick on the ring (fysly on X)
     elapsedMark(dial, w);
     // a pool's ring: its first word over its span, too long for one line
@@ -18368,6 +18399,12 @@ function pluginCheckin(id, name) {
     off: t("Have the {name} plugin check each account in once a day, as its provider's Daily check-in does", { name }),
   };
 }
+// a relay's (a New API site's) own daily check-in, with its balance's
+// access token (dsl_492); its card says it only while it is on
+function relayCheckin(id, name) {
+  const on = t("On: magpie checks {name}'s accounts in on its site once a day, with the access token saved for its balance. Click to turn it off.", { name });
+  return { plugin: id, relay: 1, api: "relay-checkin", say: t("{name}'s daily check-in, as checking in on its site does", { name }), on, off: on };
+}
 const PLUGIN_CHECKIN_INHERITS = {
   workbuddy: "workbuddyCheckin", "trae-cn": "traeCheckin",
   "minimax-code": "minimaxCheckin", "minimax-code-global": "minimaxCheckin",
@@ -18385,8 +18422,8 @@ function pluginCheckinOn(id) {
 }
 function checkinRow(q, first, subs) {
   const by = q.checkinBy || "";
-  const vendor = by.startsWith("plugin:") ? pluginCheckin(by.slice(7), q.name || by.slice(7)) : CHECKINS[by] || CHECKINS[""];
-  const on = vendor.plugin ? pluginCheckinOn(vendor.plugin) : !!state.settings?.[vendor.pref];
+  const vendor = by.startsWith("plugin:") ? pluginCheckin(by.slice(7), q.name || by.slice(7)) : by.startsWith("relay:") ? relayCheckin(by.slice(6), q.name) : CHECKINS[by] || CHECKINS[""];
+  const s = state.settings, on = vendor.relay ? !!s?.relayCheckins?.[vendor.plugin] : vendor.plugin ? pluginCheckinOn(vendor.plugin) : !!s?.[vendor.pref];
   const r = q.checkin;
   const today = wbToday();
   // a reason an earlier card of the vendor's says is in the tooltip only
@@ -18443,7 +18480,8 @@ function checkinRow(q, first, subs) {
     text = [t("Auto check-in is off for this account"), last].filter(Boolean).join(" · ");
   } else {
     kind = on ? "wait" : "";
-    const at = on && state.settings?.checkinAt ? t("checks in from {at}", { at: state.settings.checkinAt }) : "";
+    const own = s?.checkinAtOf?.[by || "workbuddy"] || s?.checkinAt;
+    const at = on && own ? t("checks in from {at}", { at: own }) : "";
     text = [t(on ? "Not checked in yet today" : "Auto check-in is off"), at, last].filter(Boolean).join(" · ");
   }
   row.dataset.state = kind || "none";
@@ -19793,32 +19831,6 @@ function renderBarIcon() {
       .catch((e) => { statusTErr(e); renderBarIcon(); })));
 }
 
-// renderLoginAllow: Open at login switched off in System Settings, its
-// launch agent still there (#2120, Anoninz). On stays picked, as the record
-// is, and writing it again doesn't undo the user's switch, so the row says
-// it won't open and opens Login Items, where it is allowed again. Coming
-// back to the window reads the settings again (load), so the line goes once
-// it is allowed there.
-const loginItemsURL = "x-apple.systempreferences:com.apple.LoginItems-Settings.extension";
-function renderLoginAllow(s) {
-  const who = $("#loginRow .who");
-  let sub = who.querySelector(".login-allow");
-  if (!s.loginAllow) { sub?.remove(); return; }
-  if (!sub) {
-    sub = document.createElement("div");
-    sub.className = "sub wraps login-allow";
-    who.append(sub);
-  }
-  // the row is hidden on a page served to another computer (web), which
-  // has no System Settings to open
-  const open = document.createElement("button");
-  open.type = "button";
-  open.className = "login-allow-open";
-  open.textContent = t("Open Login Items");
-  open.onclick = () => api("open", { url: loginItemsURL }).catch(statusTErr);
-  sub.replaceChildren(t("Switched off in System Settings’ Login Items, so magpie won’t open at login"), " ", open);
-}
-
 // setGatewayPaused pauses the gateway or resumes it, from Settings or the
 // Gateway page, and says which agent stood in the way; the pages are read
 // again either way, the agents' rows with them
@@ -20223,7 +20235,7 @@ function renderSettings() {
   // the system's record, set on its own, not with the other choices
   $("#loginSegs").replaceChildren(segs([["off", t("Off")], ["on", t("On")]], s.login ? "on" : "off", (v) =>
     prefWrite(api("settings/login", { on: v === "on" }))));
-  renderLoginAllow(s);
+  modDraw("renderLoginAllow", () => import("./loginallow.js"), () => renderLoginAllow(s));
   homeProvPrefRows();
   // A ChatGPT account's next window started as soon as the last resets,
   // and a Claude account's through Claude Code. Not an agy CLI account's:
@@ -20241,8 +20253,8 @@ function renderSettings() {
   renderWarmAt($("#claudeWarmAtSegs"), $("#claudeWarmAtSub"), warmTimes(s.claudeWarmAts, s.claudeWarmAt), s.claudeWarmup, t("Sent through Claude Code."),
     (v) => savePrefs({ ...keep, claudeWarmAts: v, claudeWarmAt: v[0] || "" }));
   renderAutoResetOwn(s); // and each account's own warm-up time
-  renderWarmNow("codex", s.codexUsers, "#warmNowRow");
-  renderWarmNow("claude", s.claudeUsers, "#claudeWarmNowRow");
+  // Warm up now, drawn by warmnow.js
+  modDraw("renderWarmNow", () => import("./warmnow.js"), () => (renderWarmNow("codex", s.codexUsers, "#warmNowRow"), renderWarmNow("claude", s.claudeUsers, "#claudeWarmNowRow")));
   // each built-in vendor's daily check-in, shown while one of its
   // accounts is signed in (#694, #811): its switch, how each account went,
   // and under it each account's own (#1902)
@@ -20265,7 +20277,7 @@ function renderSettings() {
   renderProxy(s, keep);
   modDraw("renderSavedProxies", () => import("./proxies.js"), () => renderSavedProxies(s));
   modDraw("renderGitHubToken", () => import("./githubtoken.js"), () => renderGitHubToken(s));
-  renderImages(s, keep);
+  modDraw("renderImages", () => import("./visionpref.js"), () => renderImages(s, keep));
   renderSearch(s, keep);
   modDraw("pipeCheckFill", () => import("./pipecheck.js"), () => pipeCheckFill());
   renderReplies(s, keep);
@@ -21139,44 +21151,6 @@ function renderAutoResetOwn(s) {
   import("./autoresetown.js").then(() => autoResetOwnPaint(s), statusErr);
 }
 
-// renderWarmNow is Warm up now: the scheduled warm-up's request to one account at once
-const warmNowSaid = {};
-function renderWarmNow(agent, users, rowId) {
-  const row = $(rowId), sub = row.querySelector(".sub"), box = row.lastElementChild;
-  users = users || [];
-  row.hidden = !users.length;
-  const said = warmNowSaid[agent];
-  sub.textContent = said ? said.text : t("Sends the warm-up's one tiny request to an account now");
-  sub.classList.toggle("err", !!said?.bad);
-  const b = el("button", "text warm-now-go", t(users.length > 1 ? "Warm up…" : "Warm up"));
-  b.type = "button";
-  b.disabled = !!said?.busy;
-  b.classList.toggle("busy", !!said?.busy);
-  if (users.length > 1) b.setAttribute("aria-haspopup", "menu");
-  const send = async (user) => {
-    const say = (o) => { warmNowSaid[agent] = o; if ($(rowId).isConnected) renderWarmNow(agent, users, rowId); };
-    // "" is All accounts (CoderMaurice on X): each in use and not in a
-    // window already, what each came to on the one line
-    const who = user || t("All accounts");
-    say({ busy: true, text: t("Warming up {who}…", { who }) });
-    let rs;
-    try { rs = user ? (await api("warm-now", { agent, user }), [{ user }]) : (await api("warm-all", { agent })).results; } catch (e) { rs = [{ user: who, error: e.message }]; }
-    const by = (f) => rs.filter(f).map((r) => r.user).join(", "), ok = by((r) => !r.skip && !r.error), on = by((r) => r.skip == "running"), bad = rs.filter((r) => r.error);
-    const text = [ok && t("Warmed up {who} {when}", { who: ok, when: syncWhen(new Date().toISOString()) }), on && t("Already in a window: {who}", { who: on }),
-      ...bad.map((r) => t("Couldn't warm up {who}: {why}", { who: r.user, why: r.error }))].filter(Boolean).join(" · ") || t("No account in use to warm up");
-    say({ bad: !!bad.length, text });
-    status(text, bad.length ? "err" : "ok");
-    if (ok) loadQuotas(); // the windows it started
-  };
-  b.onclick = (e) => {
-    e.stopPropagation();
-    if (users.length === 1) return send(users[0]);
-    if (b.classList.contains("open")) return closeProtoMenu();
-    openProtoMenu(b, [{ v: "", name: "All accounts", note: "" }, ...users.map((u) => ({ v: u, name: u, note: "", literalName: true }))], null, send, "Warm up which account", "sess-menu", "right");
-  };
-  box.replaceChildren(b);
-}
-
 // renderAlerts draws the usage alerts (#368): a notification when a window
 // that routing counts reaches the share set, or a balance falls to the
 // amount set, each once; Off, or the number in a field beside On.
@@ -21602,56 +21576,6 @@ function renderCodexSubagentModel() {
   $("#codexSubagentModelPick").replaceChildren(b);
   b.title = said.line;
   row.querySelector(".who").title = row.querySelector(".sub").textContent = said.line;
-}
-
-// renderImages: the model that describes images to a model that can't see
-// them — the one magpie picks, one named, or none, and then such an image
-// is turned away.
-function renderImages(s, keep) {
-  const box = $("#imagesList");
-  box.replaceChildren();
-  const models = s.visionModels || [];
-  const named = namedIn(models);
-  const r = el("div", "row pref");
-  const who = el("div", "who");
-  const v = s.vision || "";
-  who.append(el("div", "name", t("Image recognition")), el("div", "sub",
-    v === "off" ? t("A model that can't see images is sent none: a request with one in its latest message is turned away")
-    : t("When the model in use can't see images, this one describes them to it, once for each image")));
-  const b = el("button", "rt-cond on");
-  const icOf = (id) => models.find((x) => x.id === id)?.icon;
-  // the model picked here that magpie can't find any more is said, with
-  // what describes in its place, not shown as if it were in use
-  const gone = v && v === s.visionMissing;
-  if (v === "off") b.append(el("span", "", t("Off")));
-  else if (gone) b.append(icon("generic"), el("span", "", v + " · " + t("missing")));
-  else if (v) b.append(icon(icOf(v) || "generic"), el("span", "", named(v)));
-  else {
-    if (s.visionAuto) b.append(icon(icOf(s.visionAuto) || "generic"));
-    b.append(el("span", "", s.visionAuto ? t("Automatic") + " · " + named(s.visionAuto) : t("Automatic") + " · " + t("no model that sees")));
-  }
-  if (gone) who.append(el("div", "sub err vision-missing", s.visionAuto
-    ? t("{model}, picked here, isn't set up any more: its provider was removed or turned off, or no longer has it. {auto}, the automatic choice, describes images in its place. Pick another model here.", { model: v, auto: named(s.visionAuto) })
-    : t("{model}, picked here, isn't set up any more: its provider was removed or turned off, or no longer has it. No other model sees, so images are turned away. Pick another model here.", { model: v })));
-  // a custom provider's model nothing says takes images isn't offered: say
-  // where it is marked, by the editor's own words (nexnull on Discord)
-  const notMarked = s.visionNotMarked || [];
-  if (v !== "off") who.append(...libWay("magpie-vision", t("Give agents Magpie Image Recognition…"), "vision-mcp-lib"));
-  if (notMarked.length && v !== "off") who.append(el("div", "sub vision-not-marked", t("Models of {providers} aren’t listed until marked in their provider’s {names} › {images}",
-    { providers: notMarked.join(", "), names: t("Model settings"), images: t("Accepts images") })));
-  b.onclick = (ev) => openPicker({ id: "", name: "", fields: [] }, { key: "vision", label: "model", value: v, options: [
-    { value: "", label: t("Automatic"), note: s.visionAuto ? named(s.visionAuto) : t("no model that sees"), reset: true },
-    { value: "off", label: t("Off"), note: t("images turned away"), reset: true },
-    ...models.map(modelOpt)],
-  onPick: (id) => { if (id !== v) savePrefs({ ...keep, vision: id }); } }, b, ev);
-  const val = el("div", "val");
-  val.append(b);
-  if (v !== "off") sideEffortChip(val, s.visionEfforts, s.visionEffort || "", s.visionEffortNow, "vision-effort",
-    "the least it has", (e) => savePrefs({ ...keep, visionEffort: e }));
-  r.append(who, val);
-  box.append(r);
-  renderImageGen(s, keep, box);
-  mcpRows(s, box);
 }
 
 // renderImageGen: the model magpie's generate_image tool draws with — the
@@ -22636,7 +22560,7 @@ function renderPluginCheckins(s) {
     const g = el("div", "list prefs ci-plugin");
     g.dataset.provider = p.id;
     g.dataset.feature = "warmups";
-    g.append(row, ...checkinAtRow(s, p.on), ...checkinAccountRows(s, "plugin:" + p.id), ...checkinNowRow(s, "plugin:" + p.id));
+    g.append(row, ...checkinAtRow(s, p.on, "plugin:" + p.id), ...checkinAccountRows(s, "plugin:" + p.id), ...checkinNowRow(s, "plugin:" + p.id));
     return g;
   }));
   // the replaced groups stay gone
@@ -22644,47 +22568,31 @@ function renderPluginCheckins(s) {
   remountProvPrefs();
 }
 
-// the time of day every daily check-in asks from (times_ang on X), drawn by checkinnow.js
-function checkinAtRow(s, on) {
-  if (!on) return [];
-  const row = el("div", "row pref ci-at-row");
-  if (window.ciAtFill) ciAtFill(row, s);
-  else { row.hidden = true; import("./checkinnow.js").then(() => ciAtFill(row, s), () => {}); }
-  return [row];
+// ciRow is a check-in row of Settings drawn by checkinnow.js's fill f,
+// hidden until that file is in
+function ciRow(cls, f, ...a) {
+  const row = el("div", "row pref " + cls);
+  if (window[f]) window[f](row, ...a);
+  else { row.hidden = true; import("./checkinnow.js").then(() => window[f](row, ...a), () => {}); }
+  return row;
 }
 
-// one account's Check in now (xiaowu_95660), drawn by checkinnow.js
+// the time of day every daily check-in asks from (times_ang on X), and
+// with by, that check-in's own (dsl_492)
+function checkinAtRow(s, on, by) {
+  return on ? [ciRow("ci-at-row", "ciAtFill", s), ...by ? [ciRow("ci-own-at", "ciOwnAtFill", s, by)] : []] : [];
+}
+
+// one account's Check in now (xiaowu_95660)
 function checkinNowRow(s, by) {
-  if (!(s.checkinAccounts || []).some((a) => (a.by || "") === by)) return [];
-  const row = el("div", "row pref warm-now ci-now-row");
-  if (window.ciNowFill) ciNowFill(row, s, by);
-  else { row.hidden = true; import("./checkinnow.js").then(() => ciNowFill(row, s, by), () => {}); }
-  return [row];
+  return (s.checkinAccounts || []).some((a) => (a.by || "") === by) ? [ciRow("warm-now ci-now-row", "ciNowFill", s, by)] : [];
 }
 
 // checkinAccountRows: an Off/On row per account under vendor by's Daily
 // check-in when it has two or more (#1902, magicLaLa)
 function checkinAccountRows(s, by) {
   const accts = (s.checkinAccounts || []).filter((a) => (a.by || "") === by);
-  if (accts.length < 2) return [];
-  return accts.map((a) => {
-    const row = el("div", "row pref ci-acct");
-    row.dataset.key = a.key;
-    const who = el("div", "who");
-    who.append(el("div", "name", a.user || a.key), el("div", "sub", t(a.on ? "Checked in once a day while Daily check-in is on" : "Left out of the daily check-in")));
-    const segBox = el("div");
-    segBox.append(segs([["off", t("Off")], ["on", t("On")]], a.on ? "on" : "off", async (v) => {
-      try {
-        prefs = await writingPrefs(api("settings/checkin-account", { key: a.key, on: v === "on" }));
-        state.settings = prefs;
-      } catch (err) {
-        status(t(err.message), "err");
-      }
-      renderSettings();
-    }));
-    row.append(who, segBox);
-    return row;
-  });
+  return accts.length < 2 ? [] : accts.map((a) => ciRow("ci-acct", "ciAcctRowFill", a));
 }
 
 // ciLines: wbCheckinLine's, the accounts of one line said once (leeoswald368)

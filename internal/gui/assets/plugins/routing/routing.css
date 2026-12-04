@@ -913,7 +913,11 @@ body.window .rt-gedit > .bar { --vfoot: 8px; }
 }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
   body.web .rt-group {
-    display: grid; grid-template-columns: var(--rt-gcolumn, 68px) minmax(0, 1fr) auto; /* the list's logos and switch share one track */
+    /* the logos' column one width on every row, the list's widest stack
+       (logoCell) and at least the switch's 32px: a group of the user's
+       has its switch in this column, beside its tags, so on an auto track
+       its row's names and bars stood 14px right of a found group's (#8998) */
+    display: grid; grid-template-columns: max(var(--rt-glogos, 68px), 32px) minmax(0, 1fr) auto;
     gap: 6px 8px; padding: 12px 12px 12px 14px; /* the grip's room, as wide */
   }
   body.web .rt-group .tags { justify-content: flex-start; max-width: none; grid-column: 2 / -1; grid-row: 2; }
@@ -1444,7 +1448,11 @@ li.rt-gsmart-ghost { position: absolute; box-sizing: border-box; margin: 0; list
 .rt-gsmart-more:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
 .rt-gsmart .acts { align-items: center; }
 .rt-gsmart .acts .grow { flex: 1; }
-.rt-gsmart-by { min-width: 0; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* the model it was drafted with, a click picks another (draftBy) */
+.rt-gsmart-by { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin-left: -7px; font-size: 12px; color: var(--muted); }
+.rt-gsmart-by span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-gsmart-by svg { flex: none; }
+.rt-gsmart-missing { color: var(--red); font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
 /* what the draft under way is doing, and for how long */
 .rt-gsmart-busy { display: inline-flex; align-items: center; gap: 7px; flex: 0 1 auto; min-width: 0; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .rt-gsmart-busy::before { content: ""; flex: none; width: 10px; height: 10px; border-radius: 50%; border: 1.6px solid currentColor; border-right-color: transparent; animation: spin .7s linear infinite; }
@@ -1467,12 +1475,12 @@ li.rt-gsmart-ghost { position: absolute; box-sizing: border-box; margin: 0; list
 .rt-gimp-m { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 26px; font-size: 12px; }
 .rt-gimp-m .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex: none; }
 .rt-gimp-m.out .dot { background: var(--faint); }
-.rt-gimp-m .from { min-width: 0; max-width: 45%; color: var(--muted); font-family: var(--code-font, var(--code)); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-gimp-m .from { flex-shrink: 4; min-width: 0; max-width: 45%; color: var(--muted); font-family: var(--code-font, var(--code)); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rt-gimp-m .to-arrow { color: var(--muted); flex: none; }
 .rt-gimp-m .to.none, .rt-gimp-m.out .rt-gimp-pick { color: var(--muted); }
 .rt-gimp-pick { display: inline-flex; align-items: center; gap: 4px; min-width: 0; font-size: 12px; }
 .rt-gimp-pick span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rt-gimp-cls .note { flex: none; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.rt-gimp-cls .note, .rt-gimp-m .note { flex: none; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
 .rt-gimp-sub { margin: 2px 0 -6px; }
 /* the groups others shared on usemagpie.ai, a page of their own (galSec) */
 .rt-gal { display: grid; gap: 10px; min-width: 0; }
@@ -1671,6 +1679,25 @@ button.rt-gal-sub[aria-expanded="true"] svg { transform: rotate(90deg); }
 .sv-top .sv-pers { align-self: center; flex: none; }
 .sv-top .sv-pers .opt { height: 20px; padding: 0 9px; font-size: 11px; }
 .sv-top .sv-share { flex: none; font-size: 12px; }
+/* the fold: a chevron at the row's end, up while the card is open */
+.sv-top .sv-fold { flex: none; width: 24px; height: 24px; margin-right: -6px; }
+.sv-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* folding: what goes, under the row while the card closes over it */
+.sv-out { flex: none; pointer-events: none; }
+/* a phone's browser: drawn at the row's size, taken at 44 by its ::after,
+   so the folded card stays one short row */
+@media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
+  body.web .sv-top .sv-fold { position: relative; width: 24px; height: 24px; }
+  body.web .sv-top .sv-fold::after { content: ""; position: absolute; inset: -9px -6px -9px -10px; }
+}
+/* folded, the card is its top row: the sum and the percent beside the label */
+.sv-hero.folded { padding-top: 9px; padding-bottom: 9px; }
+/* on a phone too: the label gives way first, the sum is said whole */
+.rt-gpage .sv-hero.folded .sv-top { gap: 10px; flex-wrap: nowrap; }
+.sv-hero.folded .sv-k { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sv-top .sv-v { flex: none; white-space: nowrap; font-size: 17px; line-height: 1.2; font-weight: calc(600 + var(--ui-shift, 0)); letter-spacing: -.02em; color: var(--fg); }
+.sv-top .sv-pct { flex: none; font-size: 11.5px; color: var(--green); font-weight: calc(600 + var(--ui-shift, 0)); }
+.sv-top .sv-none { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; }
 .sv-big { margin-top: 4px; font-size: 40px; line-height: 1.1; font-weight: calc(600 + var(--ui-shift, 0)); letter-spacing: -.03em; color: var(--fg); }
 .sv-hero .sv-sub { margin-top: 4px; font-size: 12.5px; line-height: 1.45; color: var(--muted); }
 .sv-read { margin-top: 14px; font-size: 11px; color: var(--faint); min-height: 15px; }

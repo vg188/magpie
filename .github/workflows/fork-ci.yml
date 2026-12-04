@@ -315,6 +315,10 @@ jobs:
               internal/gui/tests/group-exclusive.test.cjs
               internal/gui/tests/group-smart-create.test.cjs
               internal/gui/tests/group-smart-edit.test.cjs
+              internal/gui/tests/group-draft-model.test.cjs
+              internal/gui/tests/group-import-near.test.cjs
+              internal/gui/tests/group-share.test.cjs
+              internal/gui/tests/routing-saved-fold.test.cjs
               internal/gui/tests/group-template.test.cjs
               internal/gui/tests/group-fold.test.cjs
               internal/gui/tests/group-member-name-room.test.cjs
@@ -338,6 +342,22 @@ jobs:
             ) ;;
             upstream) files=(
               internal/gui/tests/library-chosen-agents.test.cjs
+              internal/gui/tests/library-found-twin-icon.test.cjs
+              internal/gui/tests/library-instr-fold.test.cjs
+              internal/gui/tests/library-memory-stats.test.cjs
+              internal/gui/tests/llamacpp-add.test.cjs
+              internal/gui/tests/name-suffix-remote.test.cjs
+              internal/gui/tests/name-suffix-saved.test.cjs
+              internal/gui/tests/name-suffix-twin.test.cjs
+              internal/gui/tests/name-suffix-where-named.test.cjs
+              internal/gui/tests/plugin-page.test.cjs
+              internal/gui/tests/provider-fetch-change.test.cjs
+              internal/gui/tests/quota-not-read-since.test.cjs
+              internal/gui/tests/checkin-pending.test.cjs
+              internal/gui/tests/relay-checkin.test.cjs
+              internal/gui/tests/sessions-first-read-once.test.cjs
+              internal/gui/tests/signin-gone.test.cjs
+              internal/gui/tests/usage-head-inset.test.cjs
               internal/gui/tests/library-instr-one-row.test.cjs
               internal/gui/tests/privacy-model-device.test.cjs
               internal/gui/tests/model-picker-only.test.cjs

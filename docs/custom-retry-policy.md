@@ -194,7 +194,7 @@ HTTP 200 在有任何回答内容之前断开，可由供应商的自定义规�
 
 ## GitHub Actions 构建与独立发布
 
-源码位于 `vg188/magpie`，独立发布仓库为 `vg188/magpie-releases`。全部编译、后端测试和浏览器验证在 GitHub Actions 执行。本次源码同步到官方提交 `3d84b785517073f7390bf2d99af0fe358f8656e1`（2026 年 12 月 4 日 22:23:47，Asia/Shanghai），保留官方 Smart create 等更新。源码验证不等于发布或安装。
+源码位于 `vg188/magpie`，独立发布仓库为 `vg188/magpie-releases`。全部编译、后端测试和浏览器验证在 GitHub Actions 执行。本次源码同步到官方提交 `19a5515338cf898087f9da28a490e6bb32ef41c6`（仓库提交时间为 2026 年 12 月 5 日 02:08:24，Asia/Shanghai），保留官方 Smart create 模型选择、导入映射和路由组手机布局等更新。源码验证不等于发布或安装。
 
 1. **Fork CI** 验证自定义策略、旧错误模式、完整 Linux 测试、Windows 更新器测试、竞态检查和五语言 Chromium / WebKit 页面。
 2. 源码仓库的 **Fork Release** 把精确提交 SHA 交给发布仓库。发布仓库验证该提交后，构建 Windows、Linux、macOS 双架构桌面包和七个 CLI 目标。

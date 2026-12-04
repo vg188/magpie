@@ -42,6 +42,9 @@ modes retain their previous settlement path.
 The editor, CLI `routing=rules unmatched=<member|reject>`, and TUI `U` expose the
 same `Group.Pick`. Smart drafts carry that pick through
 [`DraftAnswer`, `draftOf`, `groupOfDraft`](../../internal/provider/groupdraft.go).
+The official shared-group import maps the unmatched pick with its member,
+including a nearest-model mapping confirmed in the preview; an empty pick or a
+default member the user leaves out remains rejection.
 Rules are not generated or rewritten merely by changing mode. Older gateways do
 not understand this mode; upgrade the running gateway before using or importing
 it. See [configuration and examples](../custom-retry-policy.md#规则模式路由选择与错误处理分开).
@@ -267,9 +270,19 @@ The Routing groups page's Smart create (`openSmart`, `smartBox` in
 [`plugins/routing/client.js`](../../internal/gui/assets/plugins/routing/client.js))
 drafts a group from what the user says they want, in their own words.
 `POST /api/groups/draft` ([`group_draft.go`](../../internal/gui/group_draft.go))
-asks the model magpie's own work is done with (`translateAuto`), through
-the gateway as magpie's own agent, so the request is routed, masked and
-counted like any other. `provider.DraftGroup`
+asks the model picked for it (`draftModel`): Settings › Models ›
+Advanced › Group drafting (`settings.GroupDraft`, `groupDraftRow` in
+[`translatemodel.js`](../../internal/gui/assets/translatemodel.js), YALLFM
+on X), else the one magpie's own work is done with (`draftAuto`, which is
+`translateAuto`), which that row and the picker show as Automatic. The
+draft's Drafted by is the same pick (`draftBy`): a model picked there is
+saved to `groupDraft` through `POST /api/settings` and the last ask is
+drafted again with it. A pick `provider.Resolve` can't find is passed over
+for Automatic's model and kept, never replaced by magpie's: the reply's
+`missing` and the state's `groupDraftMissing` say it in the draft and in
+the row (`TestGroupDraftPickedModel`, `group-draft-model.test.cjs`). It
+goes through the gateway as magpie's own agent, so the request is routed,
+masked and counted like any other. `provider.DraftGroup`
 ([`groupdraft.go`](../../internal/provider/groupdraft.go)) shows the model
 the user's models (a router's hundreds cut to its strongest and the ones the
 words name, `cutDraftModels`), their groups, the agents, the time zone and

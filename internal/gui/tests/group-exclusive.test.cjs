@@ -88,7 +88,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert.equal(await ed.locator(".rt-only").count(), 2);
       const anyTokens = async () => {
         await ed.locator(".rt-rule").nth(1).locator(".rt-addc").click();
-        await page.locator(".row-menu .rm-item", { hasText: w["Any token count"] }).click();
+        await page.locator(".proto-menu .pm-item", { hasText: w["Any token count"] }).click();
       };
       await anyTokens();
       const count = ed.locator(".rt-rule").nth(1).locator(".rt-cond.tk input");

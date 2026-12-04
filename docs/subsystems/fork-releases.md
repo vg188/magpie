@@ -85,6 +85,10 @@ Page suites run on separate Ubuntu 24.04 workers and install only their
 matrix browser, using the pinned Playwright dependency table rather than a
 moving Ubuntu image. Each runs one browser test file at a time; the source
 commit is still the publisher's exact `source_ref`.
+Listener startup and same-port rebind regressions run with 20 race
+repetitions. Their [negative guards](../../.github/scripts/check-listener-guards.py)
+remove each imported fix, require its behavioral failure, and restore the
+source byte-for-byte before the full Linux suite.
 
 `TestForkBuild*` in
 [`fork_channel_test.go`](../../internal/update/fork_channel_test.go) checks

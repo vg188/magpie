@@ -8069,6 +8069,10 @@ function routingPage(part) {
       if (n > 1) w = Math.max(w, 20 + 16 * (n - 1));
     }
     gList.style.setProperty("--rt-glogos", w + "px");
+    // A narrow row puts its switch below the logos in the same track. That
+    // footprint belongs to the whole list too, not just rows with a switch.
+    const column = Math.max(18, w, ...[...gList.querySelectorAll(".rt-group > .rt-gon")].map((b) => b.offsetWidth));
+    gList.style.setProperty("--rt-gcolumn", column + "px");
   }
   // A group's row opens into its editor and folds back into it, as a cell
   // does on iOS (the owner, 10-23): its slot goes from the height it had to

@@ -913,7 +913,7 @@ body.window .rt-gedit > .bar { --vfoot: 8px; }
 }
 @media (max-width: 760px), (pointer: coarse) and (max-width: 1024px) {
   body.web .rt-group {
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto; /* the logos as wide as they are */
+    display: grid; grid-template-columns: var(--rt-gcolumn, 68px) minmax(0, 1fr) auto; /* the list's logos and switch share one track */
     gap: 6px 8px; padding: 12px 12px 12px 14px; /* the grip's room, as wide */
   }
   body.web .rt-group .tags { justify-content: flex-start; max-width: none; grid-column: 2 / -1; grid-row: 2; }

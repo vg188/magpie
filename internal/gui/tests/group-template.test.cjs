@@ -212,7 +212,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await page.goto("http://magpie.test/?view=groups");
       const smart = page.locator(".rt-gtpl-card[data-kind=smart]");
       await smart.waitFor();
-      if (process.env.ARTIFACT_DIR) await page.locator(".rt-gtpl").screenshot({ path: path.join(process.env.ARTIFACT_DIR, `${engine}-${lang}-group-template-cards.png`) });
+      if (process.env.ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `${engine}-${lang}-group-template-cards.png`), fullPage: true });
       await smart.getByRole("button", { name: w.edit, exact: true }).click();
       const ed = page.locator(".rt-gedit");
       await ed.waitFor();

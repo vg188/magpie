@@ -431,7 +431,11 @@ own width. See `group-member-stack-width.test.cjs`. The groups' cards
 do the same (`logoCell`): their logo cell is as wide as the widest stack
 in the list, so a list whose groups each have one logo leaves no blank
 before the names (the owner, 12-04; `routing-saved.test.cjs`,
-`routing-group-row-align.test.cjs`).
+`routing-group-row-align.test.cjs`). In narrow web rows, the shared grid
+track also reserves the widest switch below the logos, so found groups without a
+switch and saved groups with one keep their plan bars aligned. The icon width
+itself still follows the widest stack; single-logo lists keep their compact size.
+`routing-group-planbars.test.cjs` covers this mixed-list boundary.
 
 ### Routing key labels
 

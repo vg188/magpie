@@ -76,7 +76,8 @@ function serve(lang, posts, rules) {
     if (url.pathname === "/api/plugins") return json({ plugins: [] });
     if (url.pathname === "/api/usage") return json({ agents: [] });
     if (url.pathname === "/api/groups") return json(groups(rules));
-    if (url.pathname.startsWith("/api/groups/")) {
+    if (url.pathname === "/api/groups/savings") return json({});
+    if (url.pathname.startsWith("/api/groups/") && r.request().method() === "POST") {
       posts.push({ path: url.pathname, body: JSON.parse(r.request().postData() || "{}") });
       return json(groups(rules));
     }

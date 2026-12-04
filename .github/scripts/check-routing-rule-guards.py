@@ -45,13 +45,17 @@ CASES = [
     }, "^TestCustomRetryUntilCancellationIgnoresBudgets$", "continuing retry exhausted a dormant budget"),
     ("http200-disconnect", {
         "internal/gateway/gateway.go": lambda s: replace(s,
-            "(hw.code() >= 400 || hw.slow || call.Error != \"\" && r.Context().Err() == nil)",
+            "(hw.code() >= 400 || hw.slow || hw.stuck != \"\" || call.Error != \"\" && r.Context().Err() == nil)",
             "(hw.code() >= 400 || hw.slow)"),
     }, "^TestCustomRetryHTTP200ConnectionLossBeforeContent$", "HTTP 200 transport failure did not retry in place"),
     ("late-stream-rest", {
         "internal/gateway/gateway.go": lambda s: replace(s,
             "} else if !custom && lateRests(call.Error) {", "} else if lateRests(call.Error) {"),
     }, "^TestCustomRetryExclusiveLateStreamReturnsToSameMember$", "custom late failure created an automatic rest"),
+    ("quiet-timeout", {
+        "internal/gateway/gateway.go": lambda s: replace(s,
+            'if hw.stuck != "" && (!custom || hw.passing || hw.ended) {', 'if hw.stuck != "" {'),
+    }, "^TestCustomRetryUntilCancellationRetriesQuietTimeoutBeforeContent$", "quiet timeout bypassed the user's retry rule"),
     ("bounded-trace", {
         "internal/gateway/retry_policy.go": lambda s: replace(s,
             "if untilCanceled && len(r.Tries) >= customRetryTraceLimit {", "if false {"),

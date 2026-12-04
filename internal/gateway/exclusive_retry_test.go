@@ -430,3 +430,60 @@ func TestCustomRetryExclusiveMemberKeepsAccountLimits(t *testing.T) {
 		if left := candidatesInMembers(cs, []provider.Member{m}); len(left) != 1 || left[0].p.Key != first.p.Key { t.Fatalf("strict leftovers escaped the selected account: %+v", left) }
 	}
 }
+
+func TestCustomRetryExclusiveNestedGroupKeepsItsOwnChoices(t *testing.T) {
+	for _, code := range []int{200, 503} {
+		t.Run(strconv.Itoa(code), func(t *testing.T) {
+			fresh(t)
+			a := &exclusiveUpstream{replies: []reply{{code, "", chatOK}}}
+			b := &exclusiveUpstream{replies: []reply{{200, "", chatOK}}}
+			c := &exclusiveUpstream{replies: []reply{{200, "", chatOK}}}
+			exclusiveProvider(t, "a", provider.Chat, a)
+			exclusiveProvider(t, "b", provider.Chat, b)
+			exclusiveProvider(t, "c", provider.Chat, c)
+			for _, g := range []provider.Group{
+				{ID: "deep", Name: "Deep", Members: []string{"a/m", "b/m"}, Routing: provider.Ordered},
+				{ID: "inner", Name: "Inner", Members: []string{"b/m", "group/deep"}, Routing: provider.Ordered, Rules: []provider.Rule{{Use: "group/deep", Only: true, Where: []provider.Cond{{Field: "tokens", Op: "gte", Value: "0"}}}}},
+				{ID: "outer", Name: "Outer", Members: []string{"group/inner", "c/m"}, Routing: provider.Ordered},
+			} { if err := provider.SaveGroup(g); err != nil { t.Fatal(err) } }
+			customPolicyOn(t, "a", testCustomPolicy(503, 0, "fallback"))
+			wantB := int64(0)
+			if code == 503 { wantB = 1 }
+			if status, body := postAs(t, New(), "", strings.Replace(exclusiveNormal, "group/g", "group/outer", 1)); status != 200 || a.n.Load() != 1 || b.n.Load() != wantB || c.n.Load() != 0 {
+				t.Fatalf("nested exclusive group lost its own choices or escaped: %d %s (a %d b %d c %d)", status, body, a.n.Load(), b.n.Load(), c.n.Load())
+			}
+		})
+	}
+}
+
+func TestCustomRetryUntilCancellationRetriesQuietTimeoutBeforeContent(t *testing.T) {
+	fresh(t)
+	quietFast(t)
+	oldLimit, oldQuiet := translatedQuietLongest, agentQuietMost
+	translatedQuietLongest, agentQuietMost = 200*time.Millisecond, 5*time.Second
+	t.Cleanup(func() { translatedQuietLongest, agentQuietMost = oldLimit, oldQuiet })
+	var n atomic.Int64
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != "POST" { http.NotFound(w, r); return }
+		io.Copy(io.Discard, r.Body)
+		w.Header().Set("Content-Type", "text/event-stream")
+		if n.Add(1) == 1 {
+			io.WriteString(w, sse(`data: {"id":"quiet","choices":[{"index":0,"delta":{"role":"assistant"}}]}`))
+			w.(http.Flusher).Flush()
+			<-r.Context().Done()
+			return
+		}
+		io.WriteString(w, sse(`data: {"id":"good","choices":[{"index":0,"delta":{"role":"assistant","content":"hello"}}]}`, `data: {"id":"good","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`, `data: [DONE]`))
+	}))
+	t.Cleanup(up.Close)
+	if err := provider.Save(provider.Provider{ID: "a", Name: "A", Key: "k", Models: []string{"m"}, Chat: up.URL}); err != nil { t.Fatal(err) }
+	policy := testCustomPolicy(504, 0, "pass")
+	policy.UntilCanceled, policy.MaxElapsedMS = true, 1
+	policy.Rules[0].DelayMS, policy.Rules[0].MaxDelayMS = 100, 100
+	customPolicyOn(t, "a", policy)
+	w := httptest.NewRecorder()
+	New().Handler().ServeHTTP(w, httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"a/m","stream":true,"messages":[{"role":"user","content":"hi"}]}`)))
+	if n.Load() != 2 || !strings.Contains(w.Body.String(), "hello") || strings.Contains(w.Body.String(), "sent nothing") {
+		t.Fatalf("quiet timeout bypassed the user's retry rule: %s (calls %d)", w.Body, n.Load())
+	}
+}

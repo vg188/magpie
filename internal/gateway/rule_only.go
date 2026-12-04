@@ -33,7 +33,10 @@ func candidatesInMembers(cs []candidate, ms []provider.Member) []candidate {
 }
 
 func onlyRuleCandidates(hit *RuleHit, ms []provider.Member, cs []candidate, pl planned) ([]candidate, planned) {
-	selected := ruleMembers(hit, ms)
+	return restrictRuleCandidates(ruleMembers(hit, ms), cs, pl)
+}
+
+func restrictRuleCandidates(selected []provider.Member, cs []candidate, pl planned) ([]candidate, planned) {
 	keep := func(c candidate) bool {
 		return slices.ContainsFunc(selected, func(m provider.Member) bool { return inRuleMember(c, m) })
 	}

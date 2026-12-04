@@ -1451,7 +1451,8 @@ func ruleFirst(ms []provider.Member, cs []candidate, pl planned, own int, home m
 // is ready again, its rest over.
 func ruleOver(hit *RuleHit, ms []provider.Member, cs []candidate, pl planned, aff *Affinity, via []string) (out []candidate, plan planned) {
 	if hit != nil && hit.Only {
-		cs, pl = onlyRuleCandidates(hit, ms, cs, pl)
+		hit.members = ruleMembers(hit, ms)
+		cs, pl = restrictRuleCandidates(hit.members, cs, pl)
 		if len(cs) == 0 {
 			return cs, pl
 		}

@@ -3961,7 +3961,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	ruleOnly := hit != nil && hit.Only
 	for _, n := range nested {
 		if n.Rule != nil && n.Rule.Only {
-			ms = ruleMembers(n.Rule, ms)
+			// These members use the nested group's own IDs; a deeper
+			// group ID need not be an ID in the outer group's flat list.
+			ms = n.Rule.members
 			ruleOnly = true
 		}
 	}
@@ -4064,6 +4066,17 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			writeError(w, from, status, msg)
 			finishCapture()
 			s.record(call)
+			return
+		}
+	}
+	if ruleOnly {
+		// An explicit pin can restore an off account. It cannot restore
+		// a model or account outside the matched rule's selected members.
+		cands, pl = restrictRuleCandidates(ms, cands, pl)
+		if len(cands) == 0 {
+			call.Status, call.Error = http.StatusForbidden, "the selected account is outside the exclusive rule's members"
+			writeError(w, from, call.Status, call.Error)
+			turnedAway()
 			return
 		}
 	}
@@ -5440,7 +5453,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
 			break
 		}
-		if hw.stuck != "" {
+		if hw.stuck != "" && (!custom || hw.passing || hw.ended) {
 			// the vendor said nothing for translatedQuietLongest while the
 			// agent was kept alive (keepQuiet): it is told so, and nobody
 			// else is asked after it has waited that long
@@ -5453,7 +5466,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			}
 			break
 		}
-		if custom && !hw.passing && !hw.ended && (hw.code() >= 400 || hw.slow || call.Error != "" && r.Context().Err() == nil) {
+		if custom && !hw.passing && !hw.ended && (hw.code() >= 400 || hw.slow || hw.stuck != "" || call.Error != "" && r.Context().Err() == nil) {
 			status, raw := hw.code(), customErrorBody(hw)
 			if status < 400 && call.Error != "" {
 				// Transport failures can follow HTTP 200 without releasing
@@ -5462,9 +5475,13 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				hw.failure, hw.failMsg = status, call.Error
 				raw, _ = json.Marshal(map[string]any{"error": map[string]string{"message": call.Error}})
 			}
-			if hw.slow {
+			if hw.slow || hw.stuck != "" {
 				status = http.StatusGatewayTimeout
-				raw, _ = json.Marshal(map[string]any{"error": map[string]string{"message": fmt.Sprintf("no first token in %ds", firstToken)}})
+				message := hw.stuck
+				if message == "" {
+					message = fmt.Sprintf("no first token in %ds", firstToken)
+				}
+				raw, _ = json.Marshal(map[string]any{"error": map[string]string{"message": message}})
 			}
 			state := customRetries[c.p.ID]
 			if state == nil {

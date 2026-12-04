@@ -241,6 +241,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const { page, errors } = await open(t, engine, { lang, name: "-side" });
       const side = page.locator("#side .sv-side");
       await side.locator(".sv-spark").waitFor({ timeout: boot });
+      // Keep the Linux runner's wider German text budget on other hosts too.
+      // The amount and percentage must remain whole, not be truncated to fit.
+      if (lang === "de") await page.addStyleTag({ content: ".sv-side .sv-head .sv-v { min-width: 54px; } .sv-side .sv-head .sv-pct { min-width: 84px; }" });
       const calm = () => page.waitForFunction(() => !document.querySelector("#side .sv-side").getAnimations({ subtree: true }).some((a) => a.playState === "running"), null, { timeout: 3000 });
       await calm();
       const open0 = (await side.boundingBox()).height;

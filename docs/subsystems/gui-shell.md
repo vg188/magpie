@@ -100,6 +100,18 @@ See `internal/agent/install.go`, `loadInstalls` and `installNoteFor` in
 
 ## Constraints and failure behavior
 
+### Folded routing savings summary
+
+The sidebar's folded savings card keeps its label, amount, percentage and
+chevron inside the card. Empty flex fillers are hidden in that state so their
+gaps do not take the space the figures need. The label may ellipsize; the amount
+and percentage stay whole. `drawSide` in
+[`saved.js`](../../internal/gui/assets/plugins/routing/saved.js) and the folded
+`.sv-side` rules in
+[`routing.css`](../../internal/gui/assets/plugins/routing/routing.css) own this
+layout. `routing-saved-fold.test.cjs` also applies the wider German text budget
+seen on Linux when running elsewhere, and checks both engines and five languages.
+
 ### Download source field keeps its row in place
 
 `renderUpdateMirror` in [`updatesource.js`](../../internal/gui/assets/updatesource.js)

@@ -1668,6 +1668,11 @@ button.rt-gal-sub[aria-expanded="true"] svg { transform: rotate(90deg); }
 .sv-side .sv-k { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* folded: one row, the label, the sum and the percent */
 .sv-side.folded { padding-top: 5px; padding-bottom: 5px; }
+/* Empty flex fillers still take a gap. Reserve the compact row for its
+   actual label, amount, percentage, and control, including wider fonts. */
+.sv-side.folded .sv-head { gap: 2px; }
+.sv-side.folded .sv-head > .grow { display: none; }
+.sv-side.folded .sv-k { flex: 1; }
 .sv-head .sv-v { flex: none; white-space: nowrap; font-size: 14px; line-height: 1.2; font-weight: calc(600 + var(--ui-shift, 0)); letter-spacing: -.01em; color: var(--fg); }
 .sv-head .sv-pct { flex: none; font-size: 11px; color: var(--green); font-weight: calc(600 + var(--ui-shift, 0)); white-space: nowrap; }
 .sv-side > .sv-v { font-size: 22px; line-height: 1.2; font-weight: calc(600 + var(--ui-shift, 0)); letter-spacing: -.02em; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

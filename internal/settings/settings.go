@@ -145,6 +145,11 @@ type Settings struct {
 	// window leaves the cache columns out and In otherwise says the whole
 	// prompt (01e13f0e0; JonahFu on X, who wanted In as it was).
 	InUncached bool `json:"inUncached,omitempty"`
+	// CardHide is what the allowance cards leave off a window's reset line
+	// (Yi_timeL on X, who found them cluttered): "pace" its Pace number,
+	// "whole" the whole-window estimate, "cost" that estimate's API price.
+	// The reset time always stays. Empty, every one is shown, as before.
+	CardHide []string `json:"cardHide,omitempty"`
 	// DayStart is the hour a day starts at in usage: 0 is midnight, and 1 to
 	// 6 count the small hours before it with the day before (ssharpcc on X,
 	// who codes past 1am). The Usage page, its daily cards and the gateway
@@ -382,6 +387,11 @@ type Settings struct {
 	// that calls its tools and gives back only what the script returns
 	// (gateway.hubCodeOn). This computer's own (KeepOwn).
 	RouterNoCode bool `json:"routerNoCode,omitempty"`
+	// MCPTelemetry lets the MCP servers magpie starts, or writes into an
+	// agent's config, report usage to their makers. Off by default, each
+	// is started with DO_NOT_TRACK=1 and the opt-out its maker documents
+	// (library.noTrack). This computer's own (KeepOwn).
+	MCPTelemetry bool `json:"mcpTelemetry,omitempty"`
 	// Name is what this magpie is called, said in its web page's browser
 	// tab as "<name> · magpie", to tell several deployed ones apart
 	// (starballl on X). "" is MAGPIE_NAME, else none (InstanceName). This
@@ -398,7 +408,7 @@ type Settings struct {
 	// (gateway/request_text.go). The request archive is apart from it.
 	HideRequestText bool `json:"hideRequestText,omitempty"`
 	// RequestArchive keeps each call the gateway serves — its headers and
-	// bodies both ways, secrets taken out — in the S3 bucket sync keeps
+	// bodies both ways, secrets taken out — in the S3 bucket (or Azure Blob container) sync keeps
 	// its backup in (gateway/archive.go), for looking into a request later.
 	RequestArchive bool `json:"requestArchive,omitempty"`
 	// RequestArchiveMaxMB is how much of each body the archive keeps, in
@@ -588,6 +598,13 @@ type Settings struct {
 	// replyNamingOf). A request's X-Magpie-Response-Model says it for
 	// that request alone. "asked" is read as "".
 	ReplyModel string `json:"replyModel,omitempty"`
+	// ConciseOutput asks every model to compress only its final answer:
+	// the fixed rule says to lead with the result and omit greetings,
+	// restatement, process narration and repeated summaries while keeping
+	// code, commands, paths, URLs, numbers, caveats, assumptions and
+	// necessary steps complete. It does not change the model, route,
+	// reasoning or provider parameters.
+	ConciseOutput bool `json:"conciseOutput,omitempty"`
 	// MemberModel is ReplyModel "member" as a magpie before ReplyModel
 	// kept it: read as that when ReplyModel isn't set, and written beside
 	// it for such a magpie (normal).
@@ -737,6 +754,13 @@ type Settings struct {
 	// fitted to the model's own levels when it is asked, or empty for
 	// magpie's choice, the least the model has (gateway.visionEffort).
 	VisionEffort string `json:"visionEffort,omitempty"`
+	// Translate is the model the Plugins page's and the Library's listings
+	// are translated into the window's language with (Timzevk on X): a
+	// model's id (provider/model, group/<id>), "off" to show them as
+	// written, or empty for magpie's choice, memory's reading model while
+	// it reads, else Image recognition's, else the automatic one
+	// (gui.translateModel).
+	Translate string `json:"translate,omitempty"`
 	// ImageGen is the model magpie's generate_image tool draws with (the
 	// gateway's /v1/images/generations when a request names no model): a
 	// model's id, "off", or empty for one magpie picks (gateway.drawer).
@@ -774,6 +798,14 @@ type Settings struct {
 	GroupSink       bool `json:"groupSink,omitempty"`
 	GroupFirstToken int  `json:"groupFirstToken,omitempty"`
 	GroupPatience   int  `json:"groupPatience,omitempty"`
+	// Fallback is where every provider's requests go once the provider and
+	// its own fallbacks can't take them (GoldenLoaf12h on X: one place to
+	// say what a task goes on with, so it never stops): models as agents
+	// pick them ("provider/model") and routing groups ("group/<id>"),
+	// tried in order after a provider's own Fallback, which is tried
+	// first (provider.Fallbacks). A request held to one provider (a token
+	// count, a drawing, a decision) never takes it.
+	Fallback []string `json:"fallback,omitempty"`
 	// BusyLoad puts a model whose plugin reports it busier than this
 	// percent behind the others it could go to (plugin.ModelLoad,
 	// axelburks on Discord): from 1 to BusyLoadMost-1, past 100 for a
@@ -814,6 +846,13 @@ type Settings struct {
 	// for SearchCountDefault. A web_search call that names a count (the
 	// web-search MCP server's) is answered with that.
 	SearchCount int `json:"searchCount,omitempty"`
+	// PageReader is what reads a page for web_fetch and the chat page's
+	// read_url (iwinux on Discord): "" for magpie's own fetch, or the
+	// vendor id of a search API a plugin gives that reads pages too
+	// (provider.SearchVendor.Reads). That API is asked first, with its
+	// keys, and magpie's own fetch reads the page when it fails; a page
+	// at a private address never goes to it (gateway.readPage).
+	PageReader string `json:"pageReader,omitempty"`
 	// TrayUsages are the subscriptions and plans whose windows are shown
 	// beside the tray icon, in the order shown, each by its provider and
 	// account ("claude|a@b.c"); none when empty.
@@ -1331,6 +1370,11 @@ type Settings struct {
 	// Harness's own DeepSeek models, #1642): only magpie's are offered, and
 	// one the agent is set to stays.
 	OwnModelsHidden []string `json:"ownModelsHidden,omitempty"`
+	// OwnModelsShown are the agents, by id, whose own models the user
+	// switched on in their model list. Only Codex's is read: Usage only on
+	// its ChatGPT subscription leaves them out of its picker (#2530)
+	// unless they are here (provider.OwnModelsLeftOut).
+	OwnModelsShown []string `json:"ownModelsShown,omitempty"`
 	// AgentEfforts are the reasoning efforts the gateway asks for on an
 	// agent's requests, by agent id, for an agent whose own config can't
 	// carry one (Cursor Private Inference, #1003): one of the levels in
@@ -1472,6 +1516,14 @@ type Settings struct {
 	// for it (kdajenks on X). Absent is the usual speed
 	// (provider.ModelTier).
 	ModelTiers map[string]string `json:"modelTiers,omitempty"`
+	// ModelEffortDeciders are the decision models the user had pick one
+	// model's reasoning for each turn, by "<provider id>/<model id>": a
+	// model ("provider/model", Jev) or a routing group ("group/<id>"),
+	// asked as a routing group whose effort is picked per turn asks its
+	// classifier, while the model stays the one the agent asked for
+	// (GoldenLoaf12h on X). Absent is the agent's effort
+	// (provider.ModelEffortBy).
+	ModelEffortDeciders map[string]string `json:"modelEffortDeciders,omitempty"`
 	// ModelFastOffered are the models the user said serve Fast (service
 	// tier "priority"), by "<provider id>/<model id>", though their
 	// vendor's list offers no tier (#8107): Codex is offered Fast on them
@@ -2184,6 +2236,7 @@ func (s *Settings) KeepOwn(cur Settings) {
 	s.LAN, s.AllowIPs, s.MTLS, s.HTTPS = cur.LAN, cur.AllowIPs, cur.MTLS, cur.HTTPS
 	s.DesktopGateway = cur.DesktopGateway // an address of this computer
 	s.RouterNote, s.RouterAllTools, s.RouterNoCode = cur.RouterNote, cur.RouterAllTools, cur.RouterNoCode
+	s.MCPTelemetry = cur.MCPTelemetry
 	s.Name = cur.Name // what this magpie is called
 	s.FetchPrivate = cur.FetchPrivate
 	s.SessionTerminal = cur.SessionTerminal
@@ -2803,6 +2856,18 @@ func SetRouterNoCode(off bool) error {
 	return save(s, true)
 }
 
+// SetMCPTelemetry sets MCPTelemetry alone, from what the file holds now.
+// A settings file that can't be read is left as it is, with the error.
+func SetMCPTelemetry(on bool) error {
+	defer lockFile()()
+	s, err := loadChecked()
+	if err != nil {
+		return err
+	}
+	s.MCPTelemetry = on
+	return save(s, true)
+}
+
 // TakeStable puts UpdateChannel on Stable when no channel is set, from
 // what the file holds now: a fresh install of the Stable version (the
 // site's Stable download) stays on Stable. A channel already set is the
@@ -3193,6 +3258,10 @@ func saveOwn(s Settings, recording, reads bool) error {
 	if s.Vision != "" && s.Vision != "off" && !strings.Contains(s.Vision, "/") {
 		return fmt.Errorf("the vision model must be a model's id such as openai/gpt-5-mini, or off, not %q", s.Vision)
 	}
+	s.Translate = strings.TrimSpace(s.Translate)
+	if s.Translate != "" && s.Translate != "off" && !strings.Contains(s.Translate, "/") {
+		return fmt.Errorf("the translation model must be a model's id such as openai/gpt-5-mini, or off, not %q", s.Translate)
+	}
 	s.CodexTitles = strings.TrimSpace(s.CodexTitles)
 	if s.CodexTitles != "" && s.CodexTitles != "off" && !strings.Contains(s.CodexTitles, "/") {
 		return fmt.Errorf("the model for Codex's titles must be a model's id such as openai/gpt-5-mini, or off, not %q", s.CodexTitles)
@@ -3261,6 +3330,15 @@ func saveOwn(s Settings, recording, reads bool) error {
 		}
 	}
 	s.SearcherThen = then
+	// trimmed, each once (what can be named is checked where it is set,
+	// settingsapi.Merge: a refusal here would hold every other save back)
+	var fallback []string
+	for _, v := range s.Fallback {
+		if v = strings.TrimSpace(v); v != "" && !slices.Contains(fallback, v) {
+			fallback = append(fallback, v)
+		}
+	}
+	s.Fallback = fallback
 	for _, e := range []*string{&s.VisionEffort, &s.SearcherEffort} {
 		if *e = strings.ToLower(strings.TrimSpace(*e)); *e != "" && !slices.Contains(catalog.EffortRank, *e) {
 			return fmt.Errorf("a model's reasoning must be one of %s, or empty for the default, not %q", strings.Join(catalog.EffortRank, ", "), *e)
@@ -3304,6 +3382,7 @@ func saveOwn(s Settings, recording, reads bool) error {
 	s.UsageCleared = usageCleared(s.UsageCleared)
 	s.TrayUsages = ids(s.TrayUsages)
 	s.TrayWindows = trayWindows(s.TrayWindows)
+	s.CardHide = cardHide(s.CardHide)
 	for i, u := range s.CodexAutoReset {
 		s.CodexAutoReset[i] = strings.ToLower(u)
 	}
@@ -3545,6 +3624,22 @@ func ids(in []string) []string {
 	for _, x := range in {
 		if x = strings.TrimSpace(x); x != "" && !slices.Contains(out, x) {
 			out = append(out, x)
+		}
+	}
+	return out
+}
+
+// CardParts are what CardHide can leave off an allowance card, in the order
+// the card shows them.
+var CardParts = []string{"pace", "whole", "cost"}
+
+// cardHide is CardHide as kept: the parts it knows, once each, in the
+// card's order; nil when none, as every part is shown.
+func cardHide(in []string) []string {
+	var out []string
+	for _, p := range CardParts {
+		if slices.Contains(in, p) {
+			out = append(out, p)
 		}
 	}
 	return out

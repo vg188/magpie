@@ -57,7 +57,7 @@
   --logo-invert: 0;
   --tk-s: #1a7f45; --tk-k: #7c3aed; --tk-f: #1d4ed8; --tk-n: #b45309; --tk-v: #0e7490; --tk-o: #a21caf; --tk-c: #85858d;
   /* what a chart tells apart: providers, agents, models */
-  --c1: #4f46e5; --c2: #0ea5e9; --c3: #10b981; --c4: #f59e0b; --c5: #ec4899; --c6: #8b5cf6; --c7: #64748b;
+  --c1: #2563eb; --c2: #d97706; --c3: #059669; --c4: #db2777; --c5: #0891b2; --c6: #7c3aed; --c7: #64748b;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
@@ -97,7 +97,7 @@
     --shadow: 0 16px 44px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .3), 0 0 0 .5px rgba(255, 255, 255, .1);
     --logo-invert: 1;
     --tk-s: #98d8a4; --tk-k: #c4b5fd; --tk-f: #93c5fd; --tk-n: #f2b544; --tk-v: #67e8f9; --tk-o: #f0abfc; --tk-c: #8b8b94;
-    --c1: #a5b4fc; --c2: #7dd3fc; --c3: #6ee7b7; --c4: #fcd34d; --c5: #f9a8d4; --c6: #c4b5fd; --c7: #94a3b8;
+    --c1: #60a5fa; --c2: #fbbf24; --c3: #34d399; --c4: #f472b6; --c5: #22d3ee; --c6: #a78bfa; --c7: #94a3b8;
   }
 }
 :root[data-theme="dark"] {
@@ -111,7 +111,7 @@
   --shadow: 0 16px 44px rgba(0, 0, 0, .55), 0 2px 8px rgba(0, 0, 0, .3), 0 0 0 .5px rgba(255, 255, 255, .1);
   --logo-invert: 1;
   --tk-s: #98d8a4; --tk-k: #c4b5fd; --tk-f: #93c5fd; --tk-n: #f2b544; --tk-v: #67e8f9; --tk-o: #f0abfc; --tk-c: #8b8b94;
-  --c1: #a5b4fc; --c2: #7dd3fc; --c3: #6ee7b7; --c4: #fcd34d; --c5: #f9a8d4; --c6: #c4b5fd; --c7: #94a3b8;
+  --c1: #60a5fa; --c2: #fbbf24; --c3: #34d399; --c4: #f472b6; --c5: #22d3ee; --c6: #a78bfa; --c7: #94a3b8;
 }
 /* magpie draws both themes itself. The root says so, as index.html's meta
    does, so a browser that repaints light pages dark (Chrome's Auto Dark
@@ -570,6 +570,8 @@ body.side-nav #nav button.has-dot.can-fold::after { right: 28px; }
 /* the open page's tabs, under it on a thin line */
 .nav-sub { position: relative; display: flex; flex-direction: column; gap: 1px; margin: 2px 0 6px 16px; padding-left: 8px; }
 .nav-sub.moving { overflow: hidden; }
+/* The library can replace its tabs before the opening animation is refitted. */
+.nav-sub.moving:not(.leaving) { max-height: max-content; }
 /* a section's name over its rows, as a Mac source list's */
 .nav-sl { position: relative; z-index: 1; padding: 8px 10px 2px; font-size: 11px; font-weight: calc(500 + var(--ui-shift, 0)); letter-spacing: .04em; color: var(--muted); white-space: nowrap; }
 .nav-sl:first-of-type { padding-top: 2px; }
@@ -809,9 +811,9 @@ body:not(.mac):not(.web) .modal .editor.framed > .ebody { overflow-y: scroll; pa
 body.web .modal .editor.framed > .ebody { overflow-y: scroll; }
 .list { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; flex: none; }
 body.panel .list { border: 0; border-radius: 10px; box-shadow: var(--card-edge); }
-/* a Settings card with no rows (Allowed addresses, Client certificates and
-   HTTPS while Share on local network is off) is not drawn: its border was a
-   thin line under the card above (fishmagic80 on X) */
+/* a Settings card with no rows (Allowed addresses and Client certificates
+   while Share on local network is off) is not drawn: its border was a thin
+   line under the card above (fishmagic80 on X) */
 .set-page .list:empty { display: none; }
 .row { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 5px 9px 5px 11px; }
 body.window .row { min-height: 48px; padding: 7px 12px 7px 14px; gap: 12px; }
@@ -2432,6 +2434,9 @@ body.panel .profiles #save { height: 25px; } /* the field's: the line keeps its 
 /* ---- the panel's usage tab: accounts under their vendor, windows as rings -- */
 .panel-quota { flex: none; display: flex; flex-direction: column; gap: 14px; padding: 2px 2px 6px; }
 .pq-group { display: flex; flex-direction: column; gap: 8px; }
+/* a Remote magpie's groups, under its name and a hairline (panelFrom) */
+.pq-remote { display: flex; flex-direction: column; gap: 14px; }
+.pq-rh::after { content: ""; flex: 1 1 auto; min-width: 12px; height: 1px; background: var(--line); }
 .pq-gh { display: flex; align-items: center; gap: 8px; font-size: 10.5px; font-weight: calc(600 + var(--ui-shift, 0)); letter-spacing: .07em; text-transform: uppercase; color: var(--faint); }
 .pq-gh .ic { width: 14px; height: 14px; flex: none; }
 .pq-gn { flex: 0 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -3295,6 +3300,10 @@ body.window .ag-sk-icon { width: 22px; height: 22px; border-radius: 6px; }
 .use.open { box-shadow: inset 0 0 0 1px var(--accent); }
 .use.add { background: none; box-shadow: none; border: 1px dashed var(--line); color: var(--faint); }
 .use.add:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.uses.lapsed { min-width: 0; max-width: 100%; flex-wrap: wrap; justify-content: flex-end; row-gap: 4px; }
+.uses.lapsed .use-labelled { width: auto; max-width: 100%; padding: 0 8px; gap: 6px; }
+.uses.lapsed .use-labelled .ic { flex: none; }
+.uses.lapsed .use-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--ui-font, var(--font)); font-size: 11px; font-weight: calc(500 + var(--ui-shift, 0)); }
 .key { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 6px; font: var(--code-style, normal) var(--code-weight, 400) 11px var(--code-font, var(--code)); font-stretch: var(--code-stretch, 100%); color: var(--muted); white-space: nowrap; flex: none; margin-left: 4px; width: 128px; overflow: hidden; font-variant-numeric: tabular-nums; }
 .key::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--green); flex: none; }
 .key > span { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -3459,10 +3468,28 @@ body.window .ag-sk-icon { width: 22px; height: 22px; border-radius: 6px; }
 .acc .key-rest-line .key-spend-next { color: var(--muted); background: var(--pill-hover); }
 .acc .key-rest-line .key-unrest { flex: none; white-space: nowrap; }
 /* the vendor's words are read whole (Zhenbao TONG: agy's "Individual
-   quota reached …" cut at "rea…", its reset with it): they wrap beside
-   the rest, or under it when the row is narrow */
-.acc .key-rest-line.said { flex-wrap: wrap; align-items: baseline; row-gap: 2px; }
+   quota reached …" cut at "rea…", its reset with it). Where there is
+   hover they rest out of sight with what the rest means and what Try now
+   does, and settingshints.js shows them whole in its card, so each
+   model's line is its chip alone (canlee886 on X: agy's sentence beside
+   every model's chip made the row tall). A touch screen keeps the words
+   in place, wrapped beside the rest or under it, and no explanation */
+.acc .key-rest-line { position: relative; }
+.acc .key-rest-line .key-rest[tabindex]:focus-visible { outline: var(--ring-w) solid var(--accent); outline-offset: var(--ring-off); }
+.acc .key-rest-line > .hint { margin: 0; }
+.acc .key-rest-line > .key-rest-why { display: none; }
+.acc .key-rest-line.hint-row { flex-wrap: wrap; align-items: baseline; row-gap: 2px; }
 .acc .key-rest-line .key-rest-said { flex: 1 1 16em; min-width: 0; font-size: 11px; color: var(--muted); overflow-wrap: anywhere; }
+@media (hover: hover) {
+  /* the line is its chip and Try now: on a narrow row the chip's own
+     words wrap in it, never cut (a cut chip's native title would double
+     the card) */
+  .acc .key-rest-line.hint-row { flex-wrap: nowrap; align-items: center; }
+  .acc .key-rest-line.hint-row > .key-rest { white-space: normal; overflow-wrap: anywhere; text-overflow: clip; }
+  .acc .key-rest-line > :is(.key-rest-said, .key-rest-why) {
+    --hint: 1; display: block; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
 .acc .proto { flex: none; display: inline-flex; align-items: center; gap: 3px; height: 20px; padding: 0 5px 0 7px; font: inherit; font-size: 11px; color: var(--muted); border: 0; border-radius: 5px; background: var(--pill); white-space: nowrap; cursor: default; transition: opacity .15s, background .12s, color .12s; }
 .acc .proto svg { opacity: .7; transition: transform .15s var(--ease); }
 .acc .proto.open svg { transform: rotate(180deg); }
@@ -3767,6 +3794,9 @@ body.window .ag-sk-icon { width: 22px; height: 22px; border-radius: 6px; }
 .range-menu .rm-span:hover { color: var(--fg); }
 .range-menu .rm-span:focus-visible { color: var(--fg); }
 .range-menu .rm-span.on { color: var(--fg); background: color-mix(in srgb, var(--accent) 18%, var(--pill)); }
+.range-menu .rm-pin { display: grid; place-items: center; width: 22px; height: 22px; margin-left: auto; border-radius: 6px; color: var(--faint); transition: color .15s ease, background-color .15s ease; }
+.range-menu .rm-pin.on { color: var(--muted); }
+.range-menu .rm-pin:is(:hover, :focus-visible) { color: var(--fg); background: var(--pill); }
 .range-menu .rm-nav { display: flex; align-items: center; justify-content: space-between; padding: 6px 2px 4px; }
 .range-menu .rm-month { font-size: 12.5px; font-weight: calc(600 + var(--ui-shift, 0)); }
 .range-menu .rm-step { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; color: var(--muted); }
@@ -4522,6 +4552,37 @@ body:not(.side-nav) #addSheet > .row-head.stuck::before { opacity: 1; box-shadow
 .mnhead .mfind { flex: 1 1 140px; min-width: 0; max-width: 260px; padding: 3px 8px; font-size: 12px; }
 .mnames.open { max-height: none; overflow-y: visible; }
 .mnames > .mnone { padding: 4px 8px; }
+/* Model settings' own sheet over the editor (modelsheet.js; jwaitq on
+   Discord): the window dimmed again, the list a card as tall as its rows,
+   centred in what the veil covers (the window; on the Mac, below its bar),
+   as even above as below, clear of the drag strip; once the reader presses
+   or types in it, its top is held (.held, modelsheet.js) so a row growing
+   or a search narrowing it never moves Done from under the pointer; the
+   editor's Expand gone */
+.msheet {
+  --msheet-pad: max(24px, var(--grip-h, 0px));
+  position: fixed; inset: 0; z-index: 30; display: flex; align-items: center; justify-content: center;
+  padding: var(--msheet-pad) 24px; background: rgba(0, 0, 0, .18); overflow: hidden; overscroll-behavior: contain;
+}
+.msheet.held { align-items: flex-start; }
+/* the Mac's scrim, and so the sheet, begins under the bar; a browser has
+   no strip to drag */
+body:is(.mac, .web) .msheet { --msheet-pad: 24px; }
+.msheet > .mnames {
+  width: min(640px, 100%); max-height: 100%; box-sizing: border-box; align-content: start; gap: 6px; padding: 0 14px 14px;
+  border-radius: 14px; background: var(--card); outline: none; overscroll-behavior: contain;
+  box-shadow: 0 0 0 1px var(--line), 0 24px 60px rgba(0, 0, 0, .32), 0 2px 8px rgba(0, 0, 0, .12);
+}
+.msheet .mnhead { margin: 0 -14px; padding: 12px 14px 8px; border-radius: 14px 14px 0 0; }
+.msheet .mnhead b { font-size: 13px; color: var(--fg); }
+.msheet .mnhead .mfind { max-width: none; }
+.msheet .mbig { display: none; }
+@media (max-width: 520px) { .msheet { --msheet-pad: max(10px, var(--grip-h, 0px)); padding-inline: 10px; } body:is(.mac, .web) .msheet { --msheet-pad: 10px; } }
+/* the dark editor under it dimmed as much as the light one */
+:root[data-theme="dark"] .msheet { background: rgba(0, 0, 0, .45); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .msheet { background: rgba(0, 0, 0, .45); } }
+/* a redraw under it is no new content to show */
+.modal .dialog.swap:has(.msheet) { animation: none; }
 /* how the agents' lists will call them, and the setting that says so (#868) */
 .msuffix { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 2px 8px 4px; font-size: 12px; }
 .msuffix .hint { font-size: 11px; color: var(--faint); overflow-wrap: anywhere; }
@@ -4571,9 +4632,10 @@ body:not(.side-nav) #addSheet > .row-head.stuck::before { opacity: 1; box-shadow
    the row's height is whole when its editor holds the scroll */
 .mname > .munsaved, .mname > .action { order: 2; }
 .mname .mspeed { display: flex; align-items: center; flex: none; }
-/* a model's upstream at OpenRouter: the app menu's button, beside its speed */
-.mname .mupstream { flex: 0 1 auto; }
-.mname .mupstream .sess-pick { height: 25px; min-width: 0; font-size: 11.5px; }
+/* a model's upstream at OpenRouter and the decision model that picks its
+   reasoning: the app menu's button, beside its speed */
+.mname .mupstream, .mname .meffortby { flex: 0 1 auto; }
+.mname .mupstream .sess-pick, .mname .meffortby .sess-pick { height: 25px; min-width: 0; font-size: 11.5px; }
 .mname .mmore { order: 1; flex: 1 1 100%; min-width: 0; font-size: 11.5px; }
 .mname .mmore summary { width: max-content; color: var(--muted); cursor: default; }
 .mname .mmore[open] summary { margin-bottom: 4px; }
@@ -4836,8 +4898,8 @@ input.words { width: 240px; max-width: 100%; }
 /* Settings → Long conversations: 272K or the size typed, beside it (#876) */
 .compact-at { display: flex; align-items: center; gap: 8px; margin-left: auto; flex: none; }
 .row.pref .compact-at .segs { margin-left: 0; }
-.compact-held { font-size: 11.5px; user-select: text; -webkit-user-select: text; line-height: 1.4; color: var(--fg-2); margin-top: 6px; text-align: right; overflow-wrap: anywhere; }
-.compact-held button.text { font-size: inherit; margin-left: 0.3em; }
+.compact-held, .compact-own { font-size: 11.5px; user-select: text; -webkit-user-select: text; line-height: 1.4; color: var(--fg-2); margin-top: 6px; text-align: right; overflow-wrap: anywhere; }
+.compact-held button.text, .compact-own button.text { font-size: inherit; margin-left: 0.3em; }
 input.words.compact-num { flex: none; width: 76px; font-variant-numeric: tabular-nums; }
 /* an agent's sheet: its own Long conversations row stands for every
    agent's, which stays in Settings for when no agent holds it */
@@ -5384,6 +5446,7 @@ body.panel .modal { padding: 16px 12px; }
   body.web .row.provider > .key { order: 2; margin-left: 37px; }
   body.web .row.provider.off > .key { margin-left: 27px; }
   body.web .row.provider > .uses { order: 3; }
+  body.web .row.provider > .uses.lapsed { width: calc(100% - 37px); margin-left: 37px; justify-content: flex-start; }
   body.web .row.model > .minfo { order: 2; margin-left: 0; flex-wrap: wrap; }
   body.web .row.gw { flex-wrap: wrap; }
   body.web .row.gw > .who { flex: 1 1 0; min-width: 0; }
@@ -5936,6 +5999,18 @@ details.adv-fold { display: block; }
 /* the Claude Magpie app's own Claude Code folder (#6459), in its agent's line */
 .prefs-more.ag-iso-more { margin: 0; }
 .prefs-more.ag-iso-more > summary { margin-left: 0; }
+/* Hermes's auxiliary models (hermes_aux.go), in its opened row: a column
+   of names as wide as the longest in the reader's language ("Memory query
+   rewrite", German's longer still), the pickers lined up beside them and
+   narrower when short of room, a long name then on two lines; the name
+   beside it, a picker doesn't say it again */
+.prefs-more.ag-aux { margin: 0; }
+.prefs-more.ag-aux > summary { margin-left: 0; }
+.ag-aux-list { margin-top: 2px; display: grid; grid-template-columns: minmax(0, max-content) minmax(0, 220px); justify-content: start; align-items: center; gap: 4px 8px; }
+.ag-aux-list > .ag-vl { display: contents; }
+.ag-aux-list .ag-tier { width: auto; white-space: normal; line-height: 1.3; }
+.ag-aux-list .ag-vl .field.ag-pick { width: auto; min-width: 0; }
+.ag-aux-list .field.ag-pick > .k { display: none; }
 /* a settings page's rarely changed rows, folded under Advanced (the menu
    bar's currency, onkashiko on X) */
 .prefs-more { margin: 10px 0 0; }
@@ -6005,6 +6080,12 @@ details.adv-fold { display: block; }
 .quit-ask .quit-agents li > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .quit-ask .ag-note { grid-column: 1 / -1; margin: 0 0 10px; font-size: 12px; color: var(--muted); }
 .quit-ask .quit-never { grid-column: 1 / -1; margin: 0 0 10px; font-size: 12px; }
+/* an agent's CLI uninstalled (agentcli.js): the command, the sessions' tick, what a failed run printed */
+.uninstall-ask :is(.un-cmd, label.tick, .un-err, .un-out) { grid-column: 1 / -1; }
+.uninstall-ask .un-cmd { display: block; margin: 2px 0 10px; padding: 6px 8px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.uninstall-ask label.tick { margin: 0 0 10px; }
+.uninstall-ask .un-err { margin: 0 0 6px; font-size: 12px; color: var(--red); }
+.uninstall-ask .un-out { max-height: min(34vh, 260px); overflow: auto; margin: 0 0 10px; padding: 8px; border-radius: 6px; background: var(--pill); font-family: var(--code-font, var(--code)); font-size: 11px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 @media (max-width: 600px) {
   body.window .row.agent.conn { display: flex; }
   /* the name beside its logo; the link and the switch wrap under it when short of room */
@@ -6187,9 +6268,9 @@ body.linux .action-confirm::backdrop { -webkit-backdrop-filter: none; backdrop-f
 .editor.sync-form .sync-except { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 13px; }
 .editor.sync-form .sync-except[hidden] { display: none; }
 .sync-except .sync-except-pick { flex: 1 1 auto; max-width: 360px; }
-.editor.sync-form .sync-commit-as { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; font-size: 13px; }
-.editor.sync-form .sync-commit-as[hidden], .editor.sync-form .sync-commit-say[hidden] { display: none; }
-.sync-commit-as input { flex: 1 1 150px; min-width: 0; }
+.editor.sync-form :is(.sync-commit-as, .sync-azure-key) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-width: 0; font-size: 13px; }
+.editor.sync-form :is(.sync-commit-as, .sync-azure-key, .sync-commit-say)[hidden] { display: none; }
+:is(.sync-commit-as, .sync-azure-key) input { flex: 1 1 150px; min-width: 0; }
 .sync-commit-as input[type="email"] { flex-basis: 220px; }
 .sync-preview .sync-items { display: grid; gap: 2px; margin: -2px 0 8px; padding: 6px 10px; border-radius: 8px; background: var(--pill); font-size: 12.5px; max-height: 180px; overflow-y: auto; }
 .sync-preview .sync-item { display: flex; justify-content: space-between; gap: 12px; min-width: 0; }

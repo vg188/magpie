@@ -396,6 +396,10 @@ type stateJSON struct {
 	// Unlisted are the models kept for routing groups, which the pickers
 	// don't offer: a filter that finds one of them says why it isn't there
 	Unlisted []unlistedJSON `json:"unlisted,omitempty"`
+	// KeptToAgent are the models of the providers that only switch their
+	// agent's sign-in (provider.KeptToAgent), which no picker offers: a
+	// filter that finds one says why, with a way to the provider
+	KeptToAgent []keptJSON `json:"keptToAgent,omitempty"`
 	// Recovered are magpie's files a crash left unreadable (all zero,
 	// #1505) that were read from their last good generation: the page
 	// tells the user once each
@@ -413,6 +417,10 @@ type stateJSON struct {
 	// GatewayHeld: the program that has the gateway's port when this magpie
 	// couldn't listen on it, as far as it could be read (gateway.PortHeld)
 	GatewayHeld *gateway.PortHeld `json:"gatewayHeld,omitempty"`
+	// Gateway is where the gateway listens (gateway.URL()): the sidebar's
+	// line, read once, reads it again when MAGPIE_ADDR or settings.json's
+	// port moved it while the page was open (#8856)
+	Gateway string `json:"gateway,omitempty"`
 	// Fetching: a plugin's account offers the models from before its
 	// sign-in or the plugins changed while they are listed again
 	// (provider.PluginListsComing); the page reads again until they are
@@ -445,12 +453,34 @@ func unlistedModels() []unlistedJSON {
 	}
 	in := provider.MemberGroups()
 	out := make([]unlistedJSON, 0, len(es))
+	set := settings.Shared() // Model IDs as names, read once for the list
 	for _, e := range es {
 		gs := in[e.ID]
 		if gs == nil {
 			gs = []string{}
 		}
-		out = append(out, unlistedJSON{ID: e.ID, Name: e.Name, Provider: e.Provider.Name, Icon: e.Provider.Icon, Groups: gs})
+		out = append(out, unlistedJSON{ID: e.ID, Name: e.Shown(set), Provider: e.Provider.Name, Icon: e.Provider.Icon, Groups: gs})
+	}
+	return out
+}
+
+// keptJSON is a model of a provider kept to its agent's own sign-in, and
+// that agent, as a message names it (Provider.KeptAgentName).
+type keptJSON struct {
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	Provider   string `json:"provider"`
+	ProviderID string `json:"providerId"`
+	Icon       string `json:"icon,omitempty"`
+	Agent      string `json:"agent"`
+}
+
+// keptModels lists provider.KeptToAgent for the page.
+func keptModels() []keptJSON {
+	var out []keptJSON
+	set := settings.Shared() // Model IDs as names, read once for the list
+	for _, e := range provider.KeptToAgent() {
+		out = append(out, keptJSON{ID: e.ID, Name: e.Shown(set), Provider: e.Provider.Name, ProviderID: e.Provider.ID, Icon: e.Provider.Icon, Agent: e.Provider.KeptAgentName()})
 	}
 	return out
 }
@@ -595,6 +625,12 @@ type settingsJSON struct {
 	VisionEffortNow string   `json:"visionEffortNow,omitempty"`
 	// the models Codex's thread titles may be sent to (CodexTitles, #705)
 	TitleModels []modelRef `json:"titleModels"`
+	// the model the listings are translated with when Translate names
+	// none (translateAuto), and the Translate picked that magpie can't
+	// find any more; the row offers TitleModels, every model a side job
+	// can go to
+	TranslateAuto    string `json:"translateAuto,omitempty"`
+	TranslateMissing string `json:"translateMissing,omitempty"`
 	// the models a request masking would change may go to as written
 	// (RedactRouteTo): those whose every route is set to go unmasked
 	// (gateway.MaskRoute)
@@ -827,6 +863,9 @@ type searchVendorJSON struct {
 	// Auth: a plugin's API that signs in as the plugin's provider, taking
 	// no key (provider.SearchVendor.Auth)
 	Auth *searchAuthJSON `json:"auth,omitempty"`
+	// Reads: a plugin's API that reads pages too, which Read pages with
+	// can pick (provider.SearchVendor.Reads)
+	Reads bool `json:"reads,omitempty"`
 }
 
 // searchAuthJSON is the provider a search API signs in as: its name, and
@@ -840,7 +879,7 @@ type searchAuthJSON struct {
 func searchState(s *settingsJSON) {
 	names := map[string]string{}
 	for _, e := range provider.Served() {
-		names[e.ID] = cmp.Or(e.Name, e.Model)
+		names[e.ID] = cmp.Or(e.Shown(s.Settings), e.Model)
 	}
 	s.SearchAPIs, s.SearchVendors = []searchAPIJSON{}, []searchVendorJSON{}
 	listed := map[string]bool{} // the search APIs on the list, not switched off
@@ -868,7 +907,7 @@ func searchState(s *settingsJSON) {
 	// itself (Kayphoon on Discord)
 	apiSearches := map[string]bool{}
 	for _, v := range provider.AllSearchVendors() {
-		j := searchVendorJSON{ID: v.ID, Name: v.Name, KeysURL: v.KeysURL, NeedURL: v.WantsURL(), KeyOptional: v.KeyOptional, Base: v.Base}
+		j := searchVendorJSON{ID: v.ID, Name: v.Name, KeysURL: v.KeysURL, NeedURL: v.WantsURL(), KeyOptional: v.KeyOptional, Base: v.Base, Reads: v.Plugin != "" && v.Reads}
 		if v.Auth != "" {
 			name, p := provider.SearchSignIn(v)
 			j.Auth = &searchAuthJSON{Name: name}
@@ -896,6 +935,7 @@ func searchState(s *settingsJSON) {
 			id := p.ID + "/" + m.ID
 			j.Models = append(j.Models, modelRef{ID: id, Name: cmp.Or(names[id], m.Name, m.ID), Provider: p.ID, PName: p.Name, Icon: p.Icon})
 		}
+		shownRefs(s.Settings, j.Models)
 		s.SearchChoices = append(s.SearchChoices, j)
 	}
 	for _, p := range gateway.RelaysSaidToSearch() {
@@ -1114,6 +1154,11 @@ func settingsState() settingsJSON {
 			}
 		}
 	}
+	shownRefs(s.Settings, s.VisionModels)
+	shownRefs(s.Settings, s.TitleModels)
+	s.TranslateAuto, _ = translateAuto()
+	s.TranslateMissing = translateMissing(s.Translate)
+	shownRefs(s.Settings, s.MaskRouteModels)
 	searchState(&s)
 	s.ImageGenAuto, s.ImageGenModels, s.ImageGenMissing = gateway.AutoDrawer(), []modelRef{}, gateway.DrawerMissing()
 	for _, p := range provider.All() {
@@ -1149,6 +1194,7 @@ func settingsState() settingsJSON {
 			s.ImageGenModels = append(s.ImageGenModels, modelRef{ID: ref, Name: cmp.Or(g.Name, g.ID), PName: g.ID})
 		}
 	}
+	shownRefs(s.Settings, s.ImageGenModels)
 	if v := gateway.ListedDrawer(s.ImageGen); v != s.ImageGen {
 		s.ImageGenShown = v
 	}
@@ -1166,6 +1212,7 @@ func settingsState() settingsJSON {
 			s.VideoGenModels = append(s.VideoGenModels, modelRef{ID: p.ID + "/" + m.ID, Name: cmp.Or(m.Name, m.ID), Provider: p.ID, PName: p.Name, Icon: p.Icon})
 		}
 	}
+	shownRefs(s.Settings, s.VideoGenModels)
 	// the Codex subagents row's warning: magpie's multi-agent V1 doesn't reach
 	// Codex where its own multi_agent_v2 is on in the config magpie routes, and
 	// magpie writes nothing there — the setting is the user's to turn off
@@ -1640,6 +1687,44 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		}
 		writeJSON(rw, c)
 	})
+	// uninstalls the agent's CLI with the package manager that installed
+	// it (haha1897 on X), magpie taken out of its config once it is gone;
+	// its sessions go to magpie's trash only when the user asks. Never
+	// from a page served to another computer.
+	mux.HandleFunc("POST /api/agents/uninstall/{id}", func(rw http.ResponseWriter, r *http.Request) {
+		if isWeb(w) {
+			http.Error(rw, "an agent is uninstalled on the computer it runs on", http.StatusForbidden)
+			return
+		}
+		a, err := agent.Find(r.PathValue("id"))
+		if err != nil {
+			fail(rw, err)
+			return
+		}
+		var in struct {
+			Sessions bool `json:"sessions"`
+		}
+		if r.ContentLength != 0 {
+			if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+				fail(rw, err)
+				return
+			}
+		}
+		res, err := a.UninstallCLI()
+		if err != nil {
+			fail(rw, err)
+			return
+		}
+		out := struct {
+			agent.Uninstalled
+			Trashed *DeletedSessions `json:"trashed,omitempty"`
+		}{Uninstalled: res}
+		if in.Sessions && res.Still == "" {
+			t := TrashAgentSessions(a.ID)
+			out.Trashed = &t
+		}
+		writeJSON(rw, out)
+	})
 	// quits the agent's desktop app and opens it again, so it reads what
 	// magpie wrote: the row's Restart, after the user said yes to it
 	// Claude Desktop's Claude Magpie app on or off (#5671): the app made or
@@ -2043,6 +2128,36 @@ func Handler(w Windows, gw *gateway.Server) http.Handler {
 		s := settings.Load()
 		if s.SearchCount != in.N {
 			s.SearchCount = in.N
+			if err := settings.Save(s); err != nil {
+				fail(rw, err)
+				return
+			}
+		}
+		writeJSON(rw, settingsState())
+	})
+	// what reads a page for web_fetch and the chat page's read_url (Settings
+	// › Models › Web search › Read pages with; iwinux on Discord): "" for
+	// magpie's own fetch, or a search API on the list a plugin gives that
+	// reads pages; any other is refused with nothing written
+	mux.HandleFunc("POST /api/settings/page-reader", func(rw http.ResponseWriter, r *http.Request) {
+		var in struct {
+			Vendor string `json:"vendor"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			fail(rw, err)
+			return
+		}
+		if in.Vendor != "" {
+			v, ok := provider.SearchVendorOf(in.Vendor)
+			listed := slices.ContainsFunc(provider.StoredSearchAPIs(), func(a provider.SearchAPI) bool { return a.Vendor == in.Vendor })
+			if !ok || v.Plugin == "" || !v.Reads || !listed {
+				http.Error(rw, fmt.Sprintf("%s is not a search API on the list that reads pages", in.Vendor), http.StatusBadRequest)
+				return
+			}
+		}
+		s := settings.Load()
+		if s.PageReader != in.Vendor {
+			s.PageReader = in.Vendor
 			if err := settings.Save(s); err != nil {
 				fail(rw, err)
 				return
@@ -3781,6 +3896,14 @@ func held(h http.Handler) http.Handler {
 			// and catalog's lists, ~90 a page open, and the next read
 			// built them all again (#2278)
 			defer provider.Changed()
+			if api {
+				// and one from magpie's own window (noFramedAPI), not a
+				// plugin's page, is the user's own change, which a list
+				// named for the Codex app reaches the running app for at
+				// once (ashh on Discord: a provider added or dragged
+				// waited for a restart)
+				provider.UserAsked()
+			}
 		}
 		h.ServeHTTP(rw, r)
 	})
@@ -3826,9 +3949,11 @@ func state() stateJSON {
 		s.FX = costFX(s.Settings)
 	}
 	s.Unlisted = unlistedModels()
+	s.KeptToAgent = keptModels()
 	s.Fetching = provider.PluginListsComing()
 	s.CLIBehind = cliBehind()
 	s.ConfigBlocked = configBlocked()
+	s.Gateway = gateway.URL()
 	if served.Load() == nil {
 		s.GatewayOther = gatewayOther.Load()
 		s.GatewayHeld = gateway.LastHeld()
@@ -4336,6 +4461,17 @@ func fail(rw http.ResponseWriter, err error) {
 	if code, said := groupGone(err); code != "" {
 		out["code"], out["said"] = code, said
 	}
+	if code, said := libGone(err); code != "" {
+		out["code"], out["said"] = code, said
+	}
+	// a skill's download that broke partway, or that the reader stopped
+	// (library/download.go), said in the reader's language
+	var partway *library.PartwayError
+	if errors.As(err, &partway) {
+		out["code"], out["said"], out["detail"] = "download_partway", library.PartwaySaid, partway.Err.Error()
+	} else if errors.Is(err, library.ErrCancelled) {
+		out["code"], out["said"] = "download_cancelled", "Download cancelled"
+	}
 	// a text that isn't a group to import (laincatx on X), said in the
 	// reader's language
 	var share *provider.ShareError
@@ -4353,6 +4489,12 @@ func fail(rw http.ResponseWriter, err error) {
 		} else if admin.Err != nil {
 			out["reason"] = admin.Err.Error()
 		}
+	}
+	// an agent's uninstall whose command failed: what it printed, for
+	// the sheet to show
+	var un *agent.UninstallError
+	if errors.As(err, &un) {
+		out["code"], out["command"], out["output"] = "uninstall_failed", un.Command, un.Output
 	}
 	// a bun this Windows or processor can't run at all: said, with what
 	// to do, in the reader's language (zgcwkj on Discord)

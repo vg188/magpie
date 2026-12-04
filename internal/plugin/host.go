@@ -1351,6 +1351,7 @@ func startOn(ctx context.Context, bun string) (*host, bool, error) {
 	}
 	res.Plugins = append(res.Plugins, held...)
 	h.loaded = res.Plugins
+	noteLoaded(res.Plugins)
 	noteHanded(opts)
 	noteTools(res.Plugins)
 	noteSearches(res.Plugins)
@@ -1961,6 +1962,7 @@ func (h *host) releaseSlot(c *call) {
 	<-h.slots
 	if c.stream {
 		<-h.streams
+		noteFetch() // a request ended: the plugins are quiet from now (updatewait.go)
 	}
 }
 
@@ -2271,6 +2273,7 @@ func Fetch(ctx context.Context, r FetchRequest) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
+	noteFetch()
 	line, err := fetchLine(id, r)
 	if err != nil {
 		c.settle(err)

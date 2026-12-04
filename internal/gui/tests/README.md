@@ -1,10 +1,55 @@
 # Dropdown browser regression
 
+`usage-range-pins.test.cjs` checks that the Usage page's Custom spans can be
+tabs (iXerol on X: why are This month and Last month only presets under
+Custom?). The pin at the end of the Custom menu's spans, or a right-click
+on the strip, opens the app's menu of spans to show as tabs; a ticked span
+sits before All, is kept in localStorage, and asks for its days when the
+page reads them: with the clock on the month's last day at 23:50, a
+refresh after midnight asks for the new month, and the page opened again
+days later asks for that month so far. With none ticked the strip is as
+before. In all five languages at 1100px and 390px on Chromium and WebKit,
+with the browser in the run's own zone (run it under a few `TZ`s);
+`MAGPIE_ASSETS` selects older assets to see it fail, `BROWSER`, `LANGS` and
+`WIDTHS` narrow a run, and `ARTIFACT_DIR` keeps a screenshot of each.
+
 `provider-model-context.test.cjs` checks the provider editor's exact context
 counts in model tooltips, including 128K, 200K, 256K, 300K, 960K and 1M,
 in all five languages at 1100px and 420px on Chromium and WebKit (#6635).
 `model-context-tooltip.test.cjs` runs the production model-list insertion
 without a browser, including unknown windows and existing tooltip text.
+
+`model-settings-sheet.test.cjs` checks that a provider's Model settings
+opens in a sheet of its own over its editor (jwaitq on Discord), the editor
+inert under it and the focus in it, and that a model chip's right-click has
+Model settings…, which opens the sheet on that model alone, with no search
+and no field focused. A name typed and left by Done is kept in the draft and sent by
+the editor's Save; Escape, Done and a click beside it close the sheet and
+not the editor, and an Escape in a field puts back what was typed. In all
+five languages at 900px and 420px (reduced motion) on Chromium and WebKit;
+`ARTIFACT_DIR` keeps a screenshot of each.
+
+`model-sheet-centred.test.cjs` checks that the sheet stands in the middle
+of what the veil covers (the window; the Mac app's begins under its bar),
+from the Model settings button and from a model's right-click (jwaitq on
+Discord), in the Windows, Linux and Mac apps and a browser, at 1049x997,
+897x998 and 420x820. A list taller than the window is as far from its
+foot as from its top and scrolls inside; typed in, its top stays while the
+search narrows it, and a resized window centres it again. In all five
+languages on Chromium and WebKit; `MAGPIE_ASSETS` selects older assets to
+see it fail, `ARTIFACT_DIR` keeps Chinese screenshots.
+
+`library-check-grid.test.cjs` opens the Library's MCP editor for servers
+the check found something in and checks that its findings span the
+editor's grid, each label in the first column with its value beside or
+under it (sadosad92698989, Yi_timeL, Norethcy, NT51014991 and aromxLee
+on X: the findings sat in the label column and pushed every field over).
+Its servers are as `claude mcp add` and `codex mcp add` write them, plus
+chrome-devtools with warnings in its code and firecrawl with notes only;
+the JSON view, the market's server sheet and its skill sheet too. In all
+five languages at 1200px, 960px and 380px on Chromium and WebKit;
+`MAGPIE_ASSETS` selects older assets to see it fail, `LANGS` and `WIDTHS`
+narrow a run, and `ARTIFACT_DIR` keeps a screenshot of each editor.
 
 `media-select-all.test.cjs` checks that a provider editor's Image models
 and Video models each have the chat models' Select all / Select none row
@@ -498,8 +543,10 @@ wide, every language.
 `placement: "top"` (#5269): drawn under the accounts, above Routing, while
 the rest stay under the models; a plugin with no placement, or one magpie
 doesn't know, drawn as before; the note with the first block only; the top
-switch saved like any other. Chromium and WebKit, 1100 and 420 wide, every
-language.
+switch saved like any other; eight long top options reserving their full
+height above the models with each description left and switch right.
+Chromium and WebKit, 1100 and 420 wide, every language for the first block
+and both widths for the crowded one.
 
 `plugin-agent-settings.test.cjs` checks the settings a plugin's agent
 declares (`agent.settings`, FremontDango's claude-split): the everyday ones
@@ -798,6 +845,15 @@ the editor a model with a fast mode shows a "Standard speed"/"Fast" toggle
 beside its reasoning and one without none, toggling moves nothing on the page,
 a member whose reasoning changes stays fast under its new id, one taken out
 leaves it, and the save sends the members sent fast as fast.
+
+`group-member-name-room.test.cjs` draws the group editor with the fourteen
+members of onezion12344's screenshot on X (long names and providers, free,
+reasoning, images, context and Any account chips) and checks that no name or
+provider is ellipsized while its row has free room, that at 1600px every row
+is one line with nothing cut off, and that each row's last button stays at
+its right edge. In English and Chinese at 420, 900, 1200 and 1600px on
+Chromium and WebKit; `MAGPIE_ASSETS` selects older assets to see it fail,
+`ARTIFACT_DIR` keeps a screenshot of each.
 
 `group-found-off.test.cjs` turns the groups magpie finds on its own off and on
 again, in Chromium and WebKit, English and Chinese (蓝猫 on Discord: "路由分组会自动创建，
@@ -1138,6 +1194,14 @@ at the page's very end (a shorter card, then a taller one) leaving the tabs
 where they were; the tab remembered across a reload, Codex's shown when the
 remembered WorkBuddy one is gone; the WorkBuddy tab only with an account
 signed in; in English and Chinese.
+
+`settings-off-on-order.test.cjs` opens every Settings tab, in the app and
+in magpie web, and reads every segmented control on it (LeiCheng42 on X:
+On always on the right): one with Off, Paused or Hide has it first (after
+only a default Automatic, as Proxy's Auto | Off | Custom), and On or Show
+after it. Gateway read On | Paused and Gateway mode Automatic | On
+| Off before. All five languages, Chromium and WebKit; `MAGPIE_ASSETS`
+selects older assets to see it fail.
 
 `settings-sections.test.cjs` checks the Settings page in parts (#471): a tab
 list at its top — General, Usage, Network and sharing, Models, Privacy,
@@ -2452,6 +2516,13 @@ window under the meters, broken at a reset, a dashed even burn and a now
 line, the 2 days / Cycle control turning every card without moving the page,
 no curve without readings, the theme's chart colours in light and dark, and
 the tray card's thin current-cycle line, in Chinese and English.
+
+`default-curve-palette.test.cjs` checks the default chart colours (#8403):
+each neighbouring pair of `--c1`…`--c7` at CIE76 ΔE 40 or more and every
+colour at least 3:1 on its card, a quota curve's first two lines and their
+legend keys drawn in `--c1` and `--c2`, and the Context tab's good grade and
+tools kept apart from fair's amber and results' orange. Light and dark, 900
+and 420 wide, English and Chinese, Chromium and WebKit, the API faked.
 
 `quota-window-segments.test.cjs` checks that a quota window's figure keeps
 every " · " piece (#7396): a plugin's display with four, a text row, a

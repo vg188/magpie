@@ -62,6 +62,10 @@ type Model struct {
 	Images bool `json:",omitempty"`
 	// ImageInput is the source's explicit answer; nil means it did not say.
 	ImageInput *bool `json:",omitempty"`
+	// ImageCountBudget is the least number of images one request may carry,
+	// from the user's provider limits: a model's own provider limit, or the
+	// least known limit among a group's current members. 0 is not known.
+	ImageCountBudget int `json:"-"`
 	// InputModalities and OutputModalities are what the model takes and
 	// gives (text, image, audio, video, pdf) as its source listed them;
 	// nil is not said. Images (and the user's override of it) still
@@ -95,11 +99,21 @@ type Model struct {
 	// magpie names as serving it (magpie_by): its own provider's name, or,
 	// for a model it has from a magpie further on, the one there, the
 	// first in the chain. Its Remote magpie's upstream names (Provider's
-	// UpstreamProviders) say it after the model (lcc580 on X).
+	// UpstreamProviders) say it after the model (lcc580 on X). ByGroup
+	// for one of its routing groups (RoutingGroup).
 	By string `json:",omitempty"`
 	// Via, on a model of another magpie's list, is the magpies it passes
 	// through to its vendor, that one last (magpie_via.go)
 	Via []string `json:",omitempty"`
+	// Cards, on a routing group of another magpie's list, are the
+	// provider paths there of the group's members (magpie_cards): the ids
+	// that magpie's quota cards of them go by ("codex", "office/codex"),
+	// so a Remote magpie ticked for the group alone still shows the
+	// quotas behind it (huige545 on X). CardsTold says that magpie told
+	// them, none found included; a magpie before the field tells nothing,
+	// and the group's providers are unknown there.
+	Cards     []string `json:",omitempty"`
+	CardsTold bool     `json:",omitempty"`
 	// Apart, in a list magpie hands Codex, is what tells the model from
 	// another entry Codex's picker would call the same (two providers
 	// named Codex each serving GPT-6.1-Sol, nb5p on Discord): its

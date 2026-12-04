@@ -505,6 +505,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const state = await p.waitForFunction(() => {
           const box = document.querySelector("#ledRank"), rail = document.querySelector("#ledRail");
           const r = rail.getBoundingClientRect(), th = rail.firstChild.getBoundingClientRect();
+          if (rail.hidden || !r.width || !r.height || !th.height) return false;
           const top = box.scrollTop, height = box.scrollHeight, client = box.clientHeight;
           const end = height - client;
           if (end > 1 && Math.abs(th.y - r.y - ((r.height - th.height) * top) / end) > 1.5) return false;

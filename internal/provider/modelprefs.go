@@ -919,7 +919,11 @@ func renameModelPrefs(s *settings.Settings, from, to string) bool {
 	}
 	// and the decision models that pick a model's reasoning name it too
 	decides := mapEffortDeciders(s, func(m string) string { return renamedRef(m, from, to) })
-	return moved || hidden || fell || decides
+	// and every other setting that picks or lists the provider by its id
+	// (moveProviderRefs): the models turned off, those picked for a job,
+	// the searchers, the tray's and Usage page's cards (#8934)
+	renamed := moveProviderRefs(s, from, to)
+	return moved || hidden || fell || decides || renamed
 }
 
 // Label is how an agent's list names the entry: its name (the user's own,

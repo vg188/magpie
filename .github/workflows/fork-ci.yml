@@ -323,7 +323,10 @@ jobs:
               internal/gui/tests/group-draft-model.test.cjs
               internal/gui/tests/group-import-near.test.cjs
               internal/gui/tests/group-share.test.cjs
+              internal/gui/tests/gallery-flow.test.cjs
               internal/gui/tests/routing-saved-fold.test.cjs
+              internal/gui/tests/routing-saved-hide.test.cjs
+              internal/gui/tests/settings-general.test.cjs
               internal/gui/tests/routing-noplan-fold.test.cjs
               internal/gui/tests/routing-saved-sharecard.test.cjs
               internal/gui/tests/group-template.test.cjs

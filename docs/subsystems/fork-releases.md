@@ -90,7 +90,10 @@ covering selected/default destinations, rejection, JSON and SSE, explicit unary
 compaction, severed 200 replies and cancellation. Its negative guards remove each
 selection/default/key/budget/compaction protection and require the matching
 behavioral failure. The routing page suite includes Smart create/edit, shared-group mappings,
-shared savings-card folds and pictures, group widths and plan-bar alignment.
+shared savings-card folds, hide/restore controls and pictures, gallery/group
+widths, General settings and plan-bar alignment. The touch-only savings-card
+check uses the matrix engine too, so neither browser job launches an uninstalled
+second browser.
 Upstream page regressions cover model/key names and picks, remote local models,
 sidebars and panels, Sessions and Usage scopes, forwarded artifacts, privacy,
 shared instructions and Library plugin updates. Rule-mode JSON/SSE destination

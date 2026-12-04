@@ -53,7 +53,8 @@ CASES = [
     }, "^TestCustomRetryHTTP200ConnectionLossBeforeContent$", "HTTP 200 transport failure did not retry in place"),
     ("late-stream-rest", {
         "internal/gateway/gateway.go": lambda s: replace(s,
-            "} else if !custom && lateRests(call.Error) {", "} else if lateRests(call.Error) {"),
+            "} else if !(custom && (ruleOnly || c.p.RetryPolicy != nil && c.p.RetryPolicy.UntilCanceled)) && lateRests(call.Error) {",
+            "} else if lateRests(call.Error) {"),
     }, "^TestCustomRetryExclusiveLateStreamReturnsToSameMember$", "custom late failure created an automatic rest"),
     ("quiet-timeout", {
         "internal/gateway/gateway.go": lambda s: replace(s,

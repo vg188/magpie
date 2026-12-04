@@ -6732,7 +6732,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				// 400 INVALID_ARGUMENT after its thinking (zRain on
 				// Discord, sse_bare.go) fails the same on every account,
 				// and nobody rests, as for that 400 sent before the 200
-			} else if !custom && lateRests(call.Error) {
+			} else if !(custom && (ruleOnly || c.p.RetryPolicy != nil && c.p.RetryPolicy.UntilCanceled)) && lateRests(call.Error) {
 				rest := s.restAfter(c, call.Status, hw.header, []byte(call.Error))
 				try.Fail, try.Rest = rest.Why, &rest
 			}

@@ -565,3 +565,30 @@ func TestCustomRetryQuietTimeoutForwarding(t *testing.T) {
 		}
 	}
 }
+
+// Neither option is a migration: ordinary bounded custom policies retain their
+// previous late-stream rest, while continuing retries opt out of that rest.
+func TestCustomRetryLateStreamRetryModesAreOptIn(t *testing.T) {
+	for _, until := range []bool{false, true} {
+		t.Run(strconv.FormatBool(until), func(t *testing.T) {
+			fresh(t)
+			partial := sse(`data: {"id":"one","choices":[{"index":0,"delta":{"role":"assistant","content":"half"}}]}`,
+				`data: {"error":{"message":"connection lost mid-reply (unexpected EOF)"}}`)
+			a := &exclusiveUpstream{replies: []reply{{200, "text/event-stream", partial}}}
+			exclusiveProvider(t, "a", provider.Chat, a)
+			policy := testCustomPolicy(502, 1, "pass")
+			policy.UntilCanceled = until
+			if until {
+				policy.Rules[0].DelayMS, policy.Rules[0].MaxDelayMS = 100, 100
+			}
+			customPolicyOn(t, "a", policy)
+			s := New()
+			w := httptest.NewRecorder()
+			s.Handler().ServeHTTP(w, httptest.NewRequest("POST", "/v1/chat/completions", strings.NewReader(`{"model":"a/m","stream":true,"messages":[{"role":"user","content":"hi"}]}`)))
+			r := lastRoute(s)
+			if a.n.Load() != 1 || !strings.Contains(w.Body.String(), "half") || r.Status != 200 || len(r.Tries) != 1 || (r.Tries[0].Rest != nil) != !until || restedAny("a") != !until {
+				t.Fatalf("late-stream rest changed outside the chosen retry mode: until %v, body %s, route %+v", until, w.Body, r)
+			}
+		})
+	}
+}

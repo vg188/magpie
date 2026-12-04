@@ -42,11 +42,11 @@ func trf(format string, args ...any) string {
 var words = map[string]map[string]string{"zh": zh}
 
 var zh = map[string]string{
-	"models · only the rule or unmatched destination selects them": "模型 · 只由命中规则或未命中目标选择",
+	"models · only the rule or unmatched destination selects them":                   "模型 · 只由命中规则或未命中目标选择",
 	"rules · each request follows the first match; no other group members take over": "规则 · 每个请求按第一条命中规则路由，不会顺延到其他成员",
-	"rule mode": "规则模式",
-	"unmatched requests": "未命中规则",
-	"reject request": "拒绝请求",
+	"rule mode":                       "规则模式",
+	"unmatched requests":              "未命中规则",
+	"reject request":                  "拒绝请求",
 	"only these members":              "只尝试这些成员",
 	"card actions":                    "卡片操作",
 	"an action a plugin's card names": "插件卡片上的操作",

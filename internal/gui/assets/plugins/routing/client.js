@@ -7482,6 +7482,9 @@ function routingPage(part) {
   // what a group keeps of its members: those it names, not those its
   // patterns matched when it was read — they are found again each time
   const namedOf = (g) => (g.members || []).filter((x) => !(g.matched || []).includes(x));
+  // savedOf: a group as groups/save takes it, as it is now: what a change
+  // made outside the editor spreads its own over
+  const savedOf = (g) => ({ id: g.id, name: g.name, note: g.note || "", members: namedOf(g), match: g.match || [], routing: g.routing || "", pick: g.pick || "", review: g.review || "", affinity: g.affinity || "", sink: !!g.sink, noSink: !!g.noSink, firstToken: g.firstToken || 0, patience: g.patience || 0, rules: g.rules || [], effort: g.effort || "", classifier: g.classifier || "", classifierMore: g.classifierMore || [], intentSure: g.intentSure ?? null, classifyPrompt: g.classifyPrompt || "", classifyImage: !!g.classifyImage, context: g.context || 0, compact: g.compact || 0, levels: g.levels || [], family: g.family || "", fast: g.fast || [], ultra: g.ultra || [], off: g.off || [], weights: g.weights || {}, effortMaps: g.effortMaps || {}, accounts: g.accounts || [], unlists: !!g.unlists });
   const fixedOf = (id) => subOf(id) ? "" : splitMember(id)[1];
   const fixedWords = (level) => t("{level} reasoning", { level: level.split("+").join(" / ") });
   // a routing group among a group's members: group/<id>
@@ -7493,10 +7496,12 @@ function routingPage(part) {
   // there, rather than leaving the slot empty.
   const openGroupEditor = async (g) => {
     if (groupDirty() && !(await confirmDiscard())) return false;
-    gEdit = { id: g.id, draft: { name: g.name, note: g.note || "", members: [...g.members], match: [...(g.match || [])], matched: [...(g.matched || [])], fast: [...(g.fast || [])], ultra: [...(g.ultra || [])], off: [...(g.off || [])], weights: { ...(g.weights || {}) }, effortMaps: Object.fromEntries(Object.entries(g.effortMaps || {}).map(([id, m]) => [id, { ...m }])), accounts: [...(g.accounts || [])], keys: [...(g.keys || [])], redact: g.redact || "", routing: g.routing || "", pick: g.pick || "", review: g.review || "", affinity: g.affinity || "", sink: sinkModeOf(g), unlists: !!g.unlists, firstToken: g.firstToken || 0, patience: g.patience || 0, context: g.context || 0, compact: g.compact || 0, classifier: g.classifier || "", classifierMore: [...(g.classifierMore || [])], intentSure: g.intentSure ?? null, classifyPrompt: g.classifyPrompt || "", classifyImage: !!g.classifyImage, effort: g.effort || "", levels: [...(g.levels || [])], rules: (g.rules || []).map((r) => ({ ...r, ...(r.more?.length ? { more: [...r.more] } : {}), intent: r.intent || "", agents: [...(r.agents || [])], folders: [...(r.folders || [])], exceptFolders: [...(r.exceptFolders || [])], where: (r.where || []).map((c) => ({ ...c })), time: r.time ? { ...r.time, days: [...(r.time.days || [])] } : null })) } };
+    gEdit = { id: g.id, draft: editDraftOf(g) };
     renderGroups();
     return true;
   };
+  // editDraftOf: the editor's draft of g as it is now
+  const editDraftOf = (g) => ({ name: g.name, note: g.note || "", members: [...g.members], match: [...(g.match || [])], matched: [...(g.matched || [])], fast: [...(g.fast || [])], ultra: [...(g.ultra || [])], off: [...(g.off || [])], weights: { ...(g.weights || {}) }, effortMaps: Object.fromEntries(Object.entries(g.effortMaps || {}).map(([id, m]) => [id, { ...m }])), accounts: [...(g.accounts || [])], keys: [...(g.keys || [])], redact: g.redact || "", routing: g.routing || "", pick: g.pick || "", review: g.review || "", affinity: g.affinity || "", sink: sinkModeOf(g), unlists: !!g.unlists, firstToken: g.firstToken || 0, patience: g.patience || 0, context: g.context || 0, compact: g.compact || 0, classifier: g.classifier || "", classifierMore: [...(g.classifierMore || [])], intentSure: g.intentSure ?? null, classifyPrompt: g.classifyPrompt || "", classifyImage: !!g.classifyImage, effort: g.effort || "", levels: [...(g.levels || [])], rules: (g.rules || []).map((r) => ({ ...r, ...(r.more?.length ? { more: [...r.more] } : {}), intent: r.intent || "", agents: [...(r.agents || [])], folders: [...(r.folders || [])], exceptFolders: [...(r.exceptFolders || [])], where: (r.where || []).map((c) => ({ ...c })), time: r.time ? { ...r.time, days: [...(r.time.days || [])] } : null })) });
   // offIn: the members of a group magpie found whose provider is switched
   // off (XYenon on Discord). magpie keeps them in the group so agents on it
   // aren't moved while one is off (#2671), but the gateway skips them, so a
@@ -7901,7 +7906,7 @@ function routingPage(part) {
     const all = [...listed.filter((g) => !g.disabled), ...listed.filter((g) => g.disabled)], hidden = groups.groups.filter((g) => g.hidden);
     const words = gQ.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
     // the group being changed stays, whatever the filter
-    const shown = words.length ? all.filter((g) => gEdit?.id === g.id || groupMatches(g, words)) : all;
+    const shown = words.length ? all.filter((g) => gEdit?.id === g.id || gSmart?.of?.id === g.id || groupMatches(g, words)) : all;
     if (gSel) gSel = new Set([...gSel].filter((id) => shown.some((g) => g.id === id)));
     if (gSel && !all.length) gSel = null;
     const own = all.some((g) => !g.auto), tpls = groups.templates || [];
@@ -7952,8 +7957,8 @@ function routingPage(part) {
         smart.append(svg(SPARK, 13, 1.4), el("span", "", t("Smart create")));
         smart.title = t("Say what you want and magpie drafts the group from your models");
         smart.setAttribute("aria-label", t("Smart create"));
-        smart.setAttribute("aria-expanded", gSmart ? "true" : "false");
-        smart.onclick = () => gSmart ? closeSmart() : openSmart();
+        smart.setAttribute("aria-expanded", gSmart && !gSmart.of ? "true" : "false");
+        smart.onclick = () => gSmart && !gSmart.of ? closeSmart() : openSmart();
         head.push(smart);
         // several removed at once: pick them, then Remove
         if (all.length > 1) {
@@ -7979,13 +7984,14 @@ function routingPage(part) {
     if (!gSel && !own && !words.length && tpls.length) rows.push(templateCards(tpls));
     if (gSel) rows.push(selectBar(shown));
     if (gImport && !gSel) { groupImportRow ||= importBox(); rows.push(groupImportRow); }
-    if (gSmart && !gSel) rows.push(smartBox());
+    if (gSmart && !gSmart.of && !gSel) rows.push(smartBox());
     const rowFor = (id, draw) => {
       if (!groupRows.has(id)) groupRows.set(id, draw());
       return groupRows.get(id);
     };
     if (gEdit && !gEdit.id) rows.push(rowFor("", () => groupEditor(null)));
-    for (const g of shown) rows.push(rowFor(g.id, () => rowOrFlag(g, () => gSel ? pickedRow(g) : gEdit?.id === g.id ? groupEditor(g) : groupRow(g))));
+    // Smart edit's box stands in the row of the group it changes
+    for (const g of shown) rows.push(!gSel && gSmart?.of?.id === g.id ? smartBox() : rowFor(g.id, () => rowOrFlag(g, () => gSel ? pickedRow(g) : gEdit?.id === g.id ? groupEditor(g) : groupRow(g))));
     if (!rows.length && all.length) rows.push(el("div", "none rt-gnone", t("No group or model matches “{q}”", { q: gQ.value.trim() })));
     if (!rows.length) rows.push(el("div", "none rt-gnone", groups.found === false
       ? t("No group yet. New group makes one of any models you like.")
@@ -8055,8 +8061,9 @@ function routingPage(part) {
       if (old?.n === n) continue;
       // a new group's editor, and Smart create's box, grow out of nothing
       // at the list's top; the box turns into the editor of its draft
-      // (Edit) or folds into the group it saved
-      const from = old ? (old.ed === ed && !old.smart ? null : old.h) : ed && (k === "" || k === SMART_SLOT) ? 0 : null;
+      // (Edit) or folds into the group it saved; Smart edit's box opens
+      // out of the group's row or editor and folds back into its row
+      const from = old ? (old.ed === ed && !old.smart && n !== gSmartBox ? null : old.h) : ed && (k === "" || k === SMART_SLOT) ? 0 : null;
       if (from != null) slotMorph(n, from, ed, old?.top);
       if (!ed && saved === k) savedMark(n);
     }
@@ -8240,25 +8247,97 @@ function routingPage(part) {
   smartText.rows = 3;
   const smartMore = el("input", "rt-gsmart-more");
   smartMore.type = "text";
+  // what the box can be asked, shown in it one after another while it is
+  // empty (smartEg): a rule of agents, of hours, of images, of compacting
+  // and of reasoning, so the words a group can be made from are seen
+  const SMART_EXAMPLES = [
+    "Hard coding work to the strongest model, quick questions to a cheap one, and another when one is rate limited",
+    "Claude Code gets the strongest model, every other agent a cheap one",
+    "The strongest model in working hours, a cheap one at night and on weekends",
+    "Requests with images go to a model that can see them",
+    "Compact long conversations with the cheapest model",
+    "Deep thinking goes to the best reasoning model, the rest to a fast one",
+  ];
+  const smartField = el("div", "rt-gsmart-field");
+  const smartEg = el("div", "rt-gsmart-eg");
+  smartEg.setAttribute("aria-hidden", "true");
+  smartEg.k = el("span", "k");
+  smartEg.x = el("span", "x");
+  smartEg.append(smartEg.k, smartEg.x);
+  // a placeholder of one space: :placeholder-shown hides the example
+  // under the first key typed, no listener needed
+  smartText.placeholder = " ";
+  smartField.append(smartText, smartEg);
+  let smartEgAt = 0, smartEgTimer = 0, smartEgTurn = null;
+  const smartEgSay = () => t("“{x}”", { x: t(SMART_EXAMPLES[smartEgAt]) });
+  // smartEgNext: the next example rises in as the one shown leaves
+  function smartEgNext() {
+    smartEgAt = (smartEgAt + 1) % SMART_EXAMPLES.length;
+    const x = smartEg.x, say = smartEgSay();
+    smartEgTurn?.cancel();
+    if (!gShown()) { x.textContent = say; return; }
+    const calmNow = still();
+    const out = x.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: calmNow ? "none" : "translateY(-5px)" }], { duration: 160, easing: ENTER, fill: "forwards" });
+    smartEgTurn = out;
+    out.finished.then(() => {
+      x.textContent = say;
+      out.cancel();
+      smartEgTurn = x.animate([{ opacity: 0, transform: calmNow ? "none" : "translateY(6px)" }, { opacity: 1, transform: "none" }], { duration: 280, easing: ENTER });
+    }, () => {});
+  }
+  // runs while the box is in the page, and turns only while it is empty
+  function smartEgRun() {
+    if (smartEgTimer) return;
+    smartEgTimer = setInterval(() => {
+      if (!smartField.isConnected) { clearInterval(smartEgTimer); smartEgTimer = 0; return; }
+      if (smartText.value || smartText.disabled || document.hidden) return;
+      smartEgNext();
+    }, 3600);
+  }
   // asks a click drafts at once, in the reader's words
   const SMART_IDEAS = [
     "Hard coding work to the strongest model, quick questions to a cheap one",
     "The cheapest first, another when one is rate limited",
     "Take turns across my models so none runs out",
   ];
-  // the box grows out of the toolbar (morphSlots), and folds away
-  async function openSmart() {
+  // changes asked of a group as it is: a click drafts one at once
+  const SMART_EDIT_IDEAS = [
+    "Make it cheaper",
+    "Add a model that can see images",
+    "A cheap model at night and on weekends",
+  ];
+  // smartOf: what a draft is told of a saved group, as the model answers
+  // one (provider.draftOf); the rest of the group stays as it is
+  const smartOf = (g) => ({ id: g.id, name: g.name, members: [...g.members], routing: g.routing || "", ...(g.routing === "rules" || g.pick ? { pick: g.pick || "" } : {}), weights: { ...(g.weights || {}) }, rules: g.rules || [], classifier: g.classifier || "" });
+  // the box grows out of the toolbar (morphSlots), and folds away. Given
+  // a group (of), it is Smart edit: the box opens out of that group's row
+  // with the group as it is, playing, and a change in words drafts it
+  async function openSmart(of) {
     if (groupDirty() && !(await confirmDiscard())) return;
     gEdit = null; gSel = null; gImport = null;
-    if (gSmartBox) { gSmartBox.closing = null; gSmartBox.inert = false; gSmartBox.style.overflow = ""; for (const a of gSmartBox.folds || []) a.cancel(); gSmartBox.folds = []; }
-    gSmart = {};
+    gSmartAbort?.abort();
+    gSmartAbort = null;
+    gSmartFlow = null;
+    if (gSmartBox) { gSmartBox.closing = null; gSmartBox.inert = false; gSmartBox.style.overflow = ""; for (const a of gSmartBox.folds || []) a.cancel(); gSmartBox.folds = []; gSmartBox.d = null; gSmartBox.drawn = null; }
+    gSmart = of ? { of, draft: { group: smartOf(of), current: true } } : {};
     smartText.value = "";
+    smartMore.value = "";
+    smartEgAt = 0;
     renderGroups();
-    smartText.focus({ preventScroll: true });
+    (of ? smartMore : smartText).focus({ preventScroll: true });
   }
   function closeSmart() {
     gSmartAbort?.abort();
     gSmartAbort = null;
+    if (gSmart?.of) {
+      // Smart edit folds back into its group's row (morphSlots)
+      const id = gSmart.of.id;
+      gSmart = null;
+      gSmartFlow = null;
+      renderGroups();
+      gList.querySelector(`.rt-group[data-id="${CSS.escape(id)}"]`)?.focus?.({ preventScroll: true });
+      return;
+    }
     const box = gSmartBox, done = () => {
       if (box && box.closing !== token) return; // opened again meanwhile
       // the fold's held end let go of while the box is still in the page,
@@ -8312,7 +8391,7 @@ function routingPage(part) {
     try {
       const d = await api("groups/draft", { text, lang: locale, zone: Intl.DateTimeFormat().resolvedOptions().timeZone || "", job, ...(before ? { before } : {}) }, null, ctl.signal);
       if (gSmartAbort !== ctl) return; // cancelled or closed meanwhile
-      gSmart = { draft: d, asked: before ? was.asked : text };
+      gSmart = { ...(was.of ? { of: was.of } : {}), draft: d, asked: before ? was.asked : text };
       smartMore.value = "";
     } catch (e) {
       if (gSmartAbort !== ctl) return;
@@ -8361,22 +8440,44 @@ function routingPage(part) {
     if (!g || s.saving) return;
     s.saving = true;
     for (const b of gSmartBox?.querySelectorAll("button, input") || []) b.disabled = true;
-    await groupAction("save", { ...g, id: freeId(g.id) }, t("{name} added", { name: g.name }));
+    if (s.of) await groupAction("save", smartSaved(s.of, g), t("{name} saved", { name: g.name }));
+    else await groupAction("save", { ...g, id: freeId(g.id) }, t("{name} added", { name: g.name }));
     if (gSmart === s) { // not saved: the box as it was
       s.saving = false;
       gSmartBox.drawn = null;
       renderGroups();
     }
   }
+  // smartSaved: the group of, as the change drafted (g) has it: its name,
+  // members, routing, weights, rules and classifier from the draft, the
+  // rest as it was, and what was set per member kept for those still in
+  function smartSaved(of, g) {
+    const has = (x) => g.members.includes(x), keep = (o) => Object.fromEntries(Object.entries(o || {}).filter(([x]) => has(x)));
+    const routing = g.routing || "", classifier = g.classifier || "";
+    return { ...savedOf(of), name: g.name || of.name, members: g.members.filter((x) => !(of.matched || []).includes(x)), placed: g.members,
+      routing, pick: routing === "rules" ? (has(g.pick) ? g.pick : "") : routing === "manual" && has(of.pick) ? of.pick : "", review: has(of.review) ? of.review : "", sink: !!of.sink && sinkable(routing),
+      rules: g.rules || [], classifier, classifierMore: classifier === (of.classifier || "") ? of.classifierMore || [] : [],
+      fast: (of.fast || []).filter(has), ultra: (of.ultra || []).filter(has), off: (of.off || []).filter(has), weights: keep(g.weights), effortMaps: keep(of.effortMaps) };
+  }
   // editSmart: the draft in the editor, to change by hand before it is
   // saved; the box turns into it
   async function editSmart(ev) {
-    const g = gSmart?.draft?.group;
+    const g = gSmart?.draft?.group, of = gSmart?.of;
     if (!g) return;
+    if (of) {
+      // the group's own editor, the change in it unsaved
+      const b = smartSaved(of, g);
+      gSmart = null;
+      gSmartFlow = null;
+      gEdit = { id: of.id, was: "", draft: { ...editDraftOf(of), name: b.name, members: [...g.members], routing: b.routing, pick: b.pick, review: b.review, fast: b.fast, ultra: b.ultra, off: b.off, weights: b.weights, effortMaps: b.effortMaps, classifier: b.classifier, classifierMore: [...b.classifierMore], rules: editDraftOf({ ...of, rules: b.rules }).rules } };
+      renderGroups();
+      gList.querySelector(".rt-gedit input")?.focus({ preventScroll: true });
+      return;
+    }
     gSmart = null;
     gSmartFlow = null;
     gMorph = [SMART_SLOT, ""];
-    gEdit = { id: "", draft: { name: g.name, slug: freeId(g.id), members: [...g.members], match: [], matched: [], fast: [], ultra: [], off: [], weights: { ...(g.weights || {}) }, routing: g.routing || "", affinity: "", rules: (g.rules || []).map((r) => ({ ...r, ...(r.more?.length ? { more: [...r.more] } : {}), intent: r.intent || "", agents: [...(r.agents || [])], folders: [...(r.folders || [])], exceptFolders: [...(r.exceptFolders || [])], where: (r.where || []).map((c) => ({ ...c })), time: r.time ? { ...r.time, days: [...(r.time.days || [])] } : null })), classifier: g.classifier || "", classifierMore: [...(g.classifierMore || [])], effort: "", levels: [] } };
+    gEdit = { id: "", draft: { name: g.name, slug: freeId(g.id), members: [...g.members], match: [], matched: [], fast: [], ultra: [], off: [], weights: { ...(g.weights || {}) }, routing: g.routing || "", pick: g.pick || "", affinity: "", rules: (g.rules || []).map((r) => ({ ...r, ...(r.more?.length ? { more: [...r.more] } : {}), intent: r.intent || "", agents: [...(r.agents || [])], folders: [...(r.folders || [])], exceptFolders: [...(r.exceptFolders || [])], where: (r.where || []).map((c) => ({ ...c })), time: r.time ? { ...r.time, days: [...(r.time.days || [])] } : null })), classifier: g.classifier || "", classifierMore: [...(g.classifierMore || [])], effort: "", levels: [] } };
     renderGroups();
     const ed = gList.querySelector(".rt-gedit");
     if (ed && window.scrollOnPurpose?.(ev)) ed.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -8462,7 +8563,8 @@ function routingPage(part) {
   function smartBox() {
     gSmartBox ||= el("div", "rt-gimport rt-gsmart");
     const box = gSmartBox, s = gSmart, d = s.draft;
-    box.dataset.gslot = SMART_SLOT;
+    // Smart edit's box has its group's slot (morphSlots)
+    box.dataset.gslot = s.of ? s.of.id : SMART_SLOT;
     // drawn again only when its state changed: a quota or filter redraw
     // leaves the draft playing as it is
     if (box.drawn === s && box.lang === locale) return box;
@@ -8508,8 +8610,12 @@ function routingPage(part) {
     const acts = el("div", "acts");
     const parts = [];
     if (!d) {
-      smartText.placeholder = t("Say what you want, e.g. hard coding work to the strongest model, quick questions to a cheap one, and another when one is rate limited");
       smartText.setAttribute("aria-label", t("Smart create"));
+      smartText.setAttribute("aria-placeholder", t("Say what you want, e.g.") + " " + t(SMART_EXAMPLES[0]));
+      smartEg.k.textContent = t("Say what you want, e.g.");
+      smartEgTurn?.cancel();
+      smartEg.x.textContent = smartEgSay();
+      smartEgRun();
       smartText.disabled = !!s.busy;
       smartText.onkeydown = (e) => {
         // Enter drafts; Shift+Enter is a new line, and an IME's Enter
@@ -8517,7 +8623,7 @@ function routingPage(part) {
         if (e.key === "Enter" && !e.shiftKey && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); askSmart(smartText.value); }
         else if (e.key === "Escape") { e.preventDefault(); s.busy ? stopSmart() : closeSmart(); }
       };
-      parts.push(smartText);
+      parts.push(smartField);
       if (s.busy) {
         acts.append(busyLine(), el("span", "grow"), button("Stop", "", stopSmart));
         parts.push(acts);
@@ -8549,16 +8655,28 @@ function routingPage(part) {
     const route = GROUP_ROUTE_OPTS.find(([id]) => id === (g.routing || ""));
     if (!(g.rules || []).length && route) hd.append(el("span", "note", t(route[1])));
     parts.push(hd);
-    if (d.summary) parts.push(el("p", "rt-gsmart-sum", d.summary));
+    if (d.summary && !d.current) parts.push(el("p", "rt-gsmart-sum", d.summary));
     const flow = smartFlow(d);
     if (flow) parts.push(flow);
     // each member, and what it is there for
+    // A Smart edit's change says what it does to the group: a member it
+    // adds is marked, one it drops stays in the list, struck through
     const mem = el("ul", "rt-gsmart-mem");
+    const was = s.of && !d.current ? s.of.members || [] : null;
     for (const id of g.members || []) {
       const li = el("li");
       li.dataset.id = id;
-      li.append(memberIcon(id), el("span", "mn", memberLabel(g, id)));
+      const add = was && !was.includes(id);
+      if (add) li.classList.add("add");
+      li.append(memberIcon(id), el(add ? "ins" : "span", "mn", memberLabel(g, id)));
       if (d.roles?.[id]) li.append(el("span", "role", d.roles[id]));
+      mem.append(li);
+    }
+    for (const id of was || []) {
+      if ((g.members || []).includes(id)) continue;
+      const li = el("li", "gone");
+      li.dataset.id = id;
+      li.append(memberIcon(id), el("del", "mn", memberLabel(s.of, id)));
       mem.append(li);
     }
     parts.push(mem);
@@ -8567,9 +8685,10 @@ function routingPage(part) {
       for (const u of d.unmet) un.append(el("li", "", u));
       parts.push(un);
     }
-    // a change, in words: the draft goes along
+    // a change, in words: the draft goes along (Smart edit's first, the
+    // group as it is)
     const more = el("div", "rt-gsmart-change");
-    smartMore.placeholder = t("Change something, e.g. cheaper, or add Kimi");
+    smartMore.placeholder = t(d.current ? "Say what to change" : "Change something, e.g. cheaper, or add Kimi");
     smartMore.setAttribute("aria-label", smartMore.placeholder);
     smartMore.disabled = !!s.busy;
     smartMore.onkeydown = (e) => {
@@ -8580,8 +8699,20 @@ function routingPage(part) {
     if (s.busy) more.append(busyLine(), button("Stop", "", stopSmart));
     else more.append(button("Change", "", () => askSmart(smartMore.value, g)));
     parts.push(more);
+    if (d.current && !s.busy) {
+      const ideas = el("div", "rt-gsmart-ideas");
+      for (const idea of SMART_EDIT_IDEAS) {
+        const b = el("button", "rt-gsmart-idea", t(idea));
+        b.type = "button";
+        b.onclick = () => { smartMore.value = t(idea); askSmart(smartMore.value, g); };
+        ideas.append(b);
+      }
+      parts.push(ideas);
+    }
     if (d.model) acts.append(el("span", "note rt-gsmart-by", t("Drafted by {m}", { m: memberLabel(g, d.model) })));
-    acts.append(el("span", "grow"), button("Cancel", "", closeSmart), button("Edit", "", editSmart), button("Allow and create", "primary rt-gsmart-ok", createSmart));
+    acts.append(el("span", "grow"), button("Cancel", "", closeSmart));
+    // the group as it is has nothing to allow yet
+    if (!d.current) acts.append(button("Edit", "", editSmart), button(s.of ? "Allow and save" : "Allow and create", "primary rt-gsmart-ok", createSmart));
     parts.push(acts);
     box.replaceChildren(...parts);
     const kind = s.busy ? "busy-draft" : prevD && prevD !== d ? "changed" : prevD === d && prevBusy ? "undim" : prevD === d ? "busy" : "draft";
@@ -9497,7 +9628,7 @@ function routingPage(part) {
     if (groupDirty() && !(await confirmDiscard())) return;
     const g = tp.group;
     gSel = null;
-    gEdit = { id: "", draft: { name: tplName(tp), slug: g.id, members: [...g.members], match: [], matched: [], fast: [], ultra: [], off: [], routing: g.routing || "", affinity: "", rules: (g.rules || []).map((r) => ({ ...r, ...(r.more?.length ? { more: [...r.more] } : {}), intent: r.intent || "", agents: [...(r.agents || [])], folders: [], exceptFolders: [], where: (r.where || []).map((c) => ({ ...c })), time: null })), classifier: g.classifier || "", classifierMore: [...(g.classifierMore || [])], effort: "", levels: [], template: tp.kind } };
+    gEdit = { id: "", draft: { name: tplName(tp), slug: g.id, members: [...g.members], match: [], matched: [], fast: [], ultra: [], off: [], routing: g.routing || "", pick: g.pick || "", affinity: "", rules: (g.rules || []).map((r) => ({ ...r, ...(r.more?.length ? { more: [...r.more] } : {}), intent: r.intent || "", agents: [...(r.agents || [])], folders: [], exceptFolders: [], where: (r.where || []).map((c) => ({ ...c })), time: null })), classifier: g.classifier || "", classifierMore: [...(g.classifierMore || [])], effort: "", levels: [], template: tp.kind } };
     renderGroups();
     const ed = gList.querySelector(".rt-gedit");
     if (ed && window.scrollOnPurpose?.(ev)) ed.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -9952,7 +10083,7 @@ function routingPage(part) {
         closeProtoMenu();
         if (v === cur || (groupDirty() && !(await confirmDiscard()))) return b.focus({ preventScroll: true });
         const n = opts.find(([id]) => id === v)?.[1] || v;
-        await groupAction("save", { id: g.id, name: g.name, note: g.note || "", members: namedOf(g), match: g.match || [], routing: v, pick: v === "rules" && cur !== "rules" ? g.pick || g.members.find((id) => !(g.off || []).includes(id)) || "" : g.pick || "", review: g.review || "", affinity: g.affinity || "", sink: !!g.sink && sinkable(v), noSink: !!g.noSink, firstToken: g.firstToken || 0, patience: g.patience || 0, rules: g.rules || [], effort: g.effort || "", classifier: g.classifier || "", classifierMore: g.classifierMore || [], intentSure: g.intentSure ?? null, classifyPrompt: g.classifyPrompt || "", classifyImage: !!g.classifyImage, context: g.context || 0, compact: g.compact || 0, levels: g.levels || [], family: g.family || "", fast: g.fast || [], ultra: g.ultra || [], off: g.off || [], weights: g.weights || {}, effortMaps: g.effortMaps || {}, accounts: g.accounts || [], unlists: !!g.unlists },
+        await groupAction("save", { ...savedOf(g), routing: v, pick: v === "rules" && cur !== "rules" ? g.pick || g.members.find((id) => !(g.off || []).includes(id)) || "" : g.pick || "", sink: !!g.sink && sinkable(v) },
           t("{name}: {routing}", { name: g.name, routing: t(n) }));
         // the rows were drawn anew: the keyboard stays on this one's routing
         gList.querySelector(`.rt-group[data-id="${CSS.escape(g.id)}"] .rt-groute`)?.focus({ preventScroll: true });
@@ -10005,7 +10136,8 @@ function routingPage(part) {
     if (again) return;
     const up = nextTo(g.id, -1), down = nextTo(g.id, 1);
     openRowMenu(anchor, [
-      { name: "Move up", icon: MOVE_UP, key: ALT + "↑", off: up < 0, run: () => moveGroup(g.id, up, true) },
+      { name: "Smart edit", icon: SPARK, tip: t("Say what to change and magpie drafts it from your models"), run: () => openSmart(g) },
+      { name: "Move up", icon: MOVE_UP, sep: true, key: ALT + "↑", off: up < 0, run: () => moveGroup(g.id, up, true) },
       { name: "Move down", icon: MOVE_DOWN, key: ALT + "↓", off: down < 0, run: () => moveGroup(g.id, down, true) },
       // the group as it is, models, routing and rules, listed after it, to
       // change without touching the one agents use (lc on Discord)
@@ -10097,7 +10229,7 @@ function routingPage(part) {
       b.onclick = (e) => {
         e.stopPropagation(); // the card opens the editor; this picks
         if (on) return;
-        groupAction("save", { id: g.id, name: g.name, note: g.note || "", members: namedOf(g), match: g.match || [], routing: "manual", pick: id, review: g.review || "", affinity: g.affinity || "", sink: !!g.sink, noSink: !!g.noSink, firstToken: g.firstToken || 0, patience: g.patience || 0, rules: g.rules || [], effort: g.effort || "", classifier: g.classifier || "", classifierMore: g.classifierMore || [], intentSure: g.intentSure ?? null, classifyPrompt: g.classifyPrompt || "", classifyImage: !!g.classifyImage, context: g.context || 0, compact: g.compact || 0, levels: g.levels || [], family: g.family || "", fast: g.fast || [], ultra: g.ultra || [], off: g.off || [], weights: g.weights || {}, effortMaps: g.effortMaps || {}, accounts: g.accounts || [], unlists: !!g.unlists },
+        groupAction("save", { ...savedOf(g), routing: "manual", pick: id },
           t("{name}: every request to {model}", { name: g.name, model: memberName(id) }));
       };
       box.append(b);
@@ -10144,6 +10276,16 @@ function routingPage(part) {
       };
       h.onclick = fold;
       h.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fold(); } };
+      // Smart edit: the group changed in words, the editor turning into
+      // its box
+      const smart = el("button", "text rt-gsmartbtn rt-gsmartedit");
+      smart.type = "button";
+      smart.append(svg(SPARK, 13, 1.4), el("span", "", t("Smart edit")));
+      smart.title = t("Say what to change and magpie drafts it from your models");
+      smart.setAttribute("aria-label", t("Smart edit"));
+      smart.onclick = (e) => { e.stopPropagation(); openSmart(g); };
+      smart.onkeydown = (e) => e.stopPropagation();
+      h.append(smart);
     }
     const idIn = g ? keys(input(d.id, g.id)) : null;
     const idOf = () => {

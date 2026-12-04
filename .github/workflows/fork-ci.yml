@@ -314,6 +314,8 @@ jobs:
             routing) files=(
               internal/gui/tests/group-exclusive.test.cjs
               internal/gui/tests/group-smart-create.test.cjs
+              internal/gui/tests/group-smart-edit.test.cjs
+              internal/gui/tests/group-template.test.cjs
               internal/gui/tests/routing-rule-ops.test.cjs
               internal/gui/tests/group-compact.test.cjs
               internal/gui/tests/group-context.test.cjs
@@ -335,6 +337,8 @@ jobs:
               internal/gui/tests/sidebar-edge-fade.test.cjs
               internal/gui/tests/panel-artifacts-hide.test.cjs
               internal/gui/tests/panel-artifacts.test.cjs
+              internal/gui/tests/chat-page-heading.test.cjs
+              internal/gui/tests/drag-cursor.test.cjs
               internal/gui/tests/panel-usage.test.cjs
               internal/gui/tests/sessions-said.test.cjs
               internal/gui/tests/artifacts-page.test.cjs

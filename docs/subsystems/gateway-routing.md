@@ -285,8 +285,14 @@ change in words goes back with the draft (`before`), whose id it keeps.
 Edit opens the draft in the editor instead; Cancel, Escape or Stop leave
 nothing behind.
 
-Enter drafts (Shift+Enter is a new line), and three suggestions under the
-words draft at a click, in the words they show (`SMART_IDEAS`). A draft is
+While the box is empty, its placeholder is an example of what it can be
+asked, the next one rising in every 3.6s (`SMART_EXAMPLES`, `smartEg`):
+a rule of agents, of hours, of images, of compacting and of reasoning, so
+the user sees the kinds of words a group is made from. It goes under the
+first key typed (`:placeholder-shown`) and stops turning while there are
+words. Enter drafts (Shift+Enter is a new line), and three suggestions
+under the words draft at a click, in the words they show (`SMART_IDEAS`).
+A draft is
 given a job id; while it runs, `GET /api/groups/draft?job=` answers the
 model asked and which ask it is (`DraftAsk.Step`), so the box says which
 model drafts, that it is asked again after a refused answer, and for how
@@ -302,6 +308,22 @@ it keeps to their new places, lights up those it adds and fades out
 those it drops. Reduced motion keeps the fades only.
 `TestGroupDraftRoute`, `TestGroupDraftRouteFails`, `TestGroupDraftJob`,
 `TestDraftGroup*`, `group-smart-create.test.cjs`.
+
+Smart edit changes a saved group the same way: from Smart edit at the end
+of the group's editor heading, or in its row's menu, `openSmart(g)` opens
+the box in the group's own slot, out of its row or editor, with the group
+as it is playing (`smartOf`: what a draft is told of a group, the same
+fields `provider.draftOf` gives) and three changes a click asks
+(`SMART_EDIT_IDEAS`). The words go with the group as `before`, so the
+draft keeps its id and the model's name for it, and the prompt doesn't
+offer the group as a member of itself (`draftUser`). The change shows a
+member it adds marked and one it drops struck through. Allow and save
+sends `smartSaved`: the draft's name, members, routing, weights, rules and
+classifier over the group as it was (`savedOf`), what was set per member
+kept for those still in, and its keys, note and other settings untouched.
+Edit opens the group's own editor with the change in it, unsaved; Cancel
+and Escape fold the box back into the row with nothing saved.
+`TestDraftGroupChangesASavedGroup`, `group-smart-edit.test.cjs`.
 
 ## Codex titles, descriptions, summaries and predictions
 
@@ -2638,6 +2660,9 @@ It also keeps a past conversation's "…" shown while its menu is open: the
 page shows it only on the row's hover and places the menu in `<body>`
 from it again, so with the "…" hidden the menu went to the top-left
 corner (`TestChatPageMenuClasses`, `chat-page-history-menu.test.cjs`).
+And it gives the sidebar's head, "magpie chat", a 28px line: the page's
+own 22px line clips what overflows it, which cut the g and p's descenders
+flat (`TestChatPageHeadClass`, `chat-page-heading.test.cjs`).
 
 - Files: the page's own files (GET and HEAD) are the only keyless routes,
   in `readOnlyRoutes` and, while shared, `lanGuard`'s `chatPageOpen`, the

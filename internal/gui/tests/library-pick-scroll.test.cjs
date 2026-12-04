@@ -69,6 +69,9 @@ async function open(engine, lang, t, st) {
   await page.route("**/*", serve(lang, st));
   await page.addInitScript(() => { try { localStorage.setItem("magpie.libTab", "skills"); } catch {} });
   await page.goto("http://magpie.test/?view=library");
+  // Start this scroll regression after the fixture's startup reads settle,
+  // not on the glance that a later full read can still redraw while typing.
+  await page.waitForLoadState("networkidle");
   return { page, errors };
 }
 

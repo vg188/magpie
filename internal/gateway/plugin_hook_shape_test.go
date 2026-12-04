@@ -1,11 +1,15 @@
 package gateway
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"testing"
+	"time"
+
+	"github.com/yetone/magpie/internal/plugin"
 )
 
 // A plugin's models hook that answers in the config's shape, reasoning
@@ -19,6 +23,13 @@ import (
 func TestPluginHookConfigShape(t *testing.T) {
 	t.Setenv("FAKE_AGY_TUI", "1")
 	pid := besideFake(t, "agy-tui", &cursorUp{})
+	// agy-tui is listed only when asked. This checks the hook's shape, not
+	// whether a sign-in's background listing finished before /v1/models.
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	if _, err := plugin.ProvidersAsking(ctx, "agy-tui"); err != nil {
+		t.Fatal(err)
+	}
 
 	type listed struct {
 		Reasoning  bool                      `json:"reasoning"`

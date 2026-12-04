@@ -98,6 +98,10 @@ checks also exercise the imported Interactions API through the same gateway
 selection path. These are verification
 jobs only: they never publish, install or rewrite a live provider configuration.
 
+Config-shaped model-hook checks explicitly ask the fake provider when it acts
+only when asked, so their gateway-list assertions do not depend on a sign-in's
+background listing. The backend repeats this check across ten fresh starts.
+
 Listener startup and same-port rebind regressions run with 20 race
 repetitions. Their [negative guards](../../.github/scripts/check-listener-guards.py)
 remove each imported fix, require its behavioral failure, and restore the

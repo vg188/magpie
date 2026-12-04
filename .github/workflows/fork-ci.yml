@@ -124,7 +124,12 @@ jobs:
         run: >-
           go test -p 2 -tags nogui -count=1 -timeout 30m
           ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/tui ./internal/update
-          -run '^(TestCustomRetry|TestPassErrors|TestPassesErrors|TestErrorsCLI|TestCoreScriptBudget|TestForkBuild)'
+          -run '^(TestCustomRetry|TestPassErrors|TestPassesErrors|TestErrorsCLI|TestCoreScriptBudget|TestForkBuild|TestPluginHookConfigShape)'
+      - name: Config-shaped plugin model hook across repeated starts
+        timeout-minutes: 10
+        run: >-
+          go test -p 2 -tags nogui -count=10 -timeout 8m
+          ./internal/gateway -run '^TestPluginHookConfigShape$'
       - name: Prove configurable routing and continuous retry guards fail without their behavior
         if: runner.os == 'Linux'
         timeout-minutes: 30

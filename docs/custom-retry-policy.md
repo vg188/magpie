@@ -88,7 +88,7 @@ API key 供应商的 **Advanced → Errors → Custom strategy（自定义策略
 例如，用户的组按以下顺序配置：
 
 1. 压缩上下文 → `workbuddy/hy4flash-free`，开启「只尝试这些成员」。
-2. 条件「tokens ≥ 0」→ `a/gpt-6.1-sol`，开启「只尝试这些成员」。这条条件作为正常请求的兜底。
+2. 在 `+` 条件菜单选择「任意 token 数」（`tokens ≥ 0`）→ `a/gpt-6.1-sol`，开启「只尝试这些成员」。不再加其他条件，这条规则作为正常请求的兜底。空白的 token 输入仍不是全匹配条件。
 
 对应的组规则为：
 

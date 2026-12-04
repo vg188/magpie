@@ -2,6 +2,7 @@
 // kernel adds them to i18n.js's (magpie.strings).
 magpie.strings({
   zh: {
+    "Any token count": "任意 token 数",
     "The compaction rule restricts this summary to {members}; other group members are never used as fallbacks. Later turns keep their own rules.": "压缩规则将本次总结限定在 {members}；组内其他成员不会作为备用。后续对话仍按各自的规则路由。",
     "Rule {n} ({when}) restricts turn {turn} to {members}; other group members are never used as fallbacks.": "规则 {n}（{when}）将第 {turn} 轮限定在 {members}；组内其他成员不会作为备用。",
     "Only these members": "只尝试这些成员",
@@ -883,6 +884,7 @@ magpie.strings({
     "Bound to some keys, the group is theirs alone: any other gateway key neither sees it in its model list nor can use it. A request from this computer without a key still can.": "绑定到某些密钥后，这个组只归它们用：其他网关密钥既不会在模型列表里看到它，也用不了它。本机不带密钥的请求仍然可以用。",
   },
   "zh-TW": {
+    "Any token count": "任意 token 數",
     "The compaction rule restricts this summary to {members}; other group members are never used as fallbacks. Later turns keep their own rules.": "壓縮規則將本次摘要限定在 {members}；群組內其他成員不會作為備援。後續對話仍按各自的規則路由。",
     "Rule {n} ({when}) restricts turn {turn} to {members}; other group members are never used as fallbacks.": "規則 {n}（{when}）將第 {turn} 輪限定在 {members}；群組內其他成員不會作為備援。",
     "Only these members": "只嘗試這些成員",
@@ -1764,6 +1766,7 @@ magpie.strings({
     "Bound to some keys, the group is theirs alone: any other gateway key neither sees it in its model list nor can use it. A request from this computer without a key still can.": "綁定到某些金鑰後，這個組只歸它們用：其他閘道金鑰既不會在模型列表裡看到它，也用不了它。本機不帶金鑰的請求仍然可以用。",
   },
   ja: {
+    "Any token count": "任意のトークン数",
     "The compaction rule restricts this summary to {members}; other group members are never used as fallbacks. Later turns keep their own rules.": "圧縮ルールはこの要約を {members} に限定し、他のメンバーには切り替えません。以降のターンはそれぞれのルールに従います。",
     "Rule {n} ({when}) restricts turn {turn} to {members}; other group members are never used as fallbacks.": "ルール {n}（{when}）はターン {turn} を {members} に限定し、他のメンバーには切り替えません。",
     "Only these members": "これらのメンバーのみ試行",
@@ -2645,6 +2648,7 @@ magpie.strings({
     "Bound to some keys, the group is theirs alone: any other gateway key neither sees it in its model list nor can use it. A request from this computer without a key still can.": "キーを紐づけると、このグループはそのキー専用になります。ほかのゲートウェイキーではモデル一覧に表示されず、使うこともできません。このコンピューターからキーなしで送るリクエストは引き続き使えます。",
   },
   de: {
+    "Any token count": "Beliebige Tokenanzahl",
     "The compaction rule restricts this summary to {members}; other group members are never used as fallbacks. Later turns keep their own rules.": "Die Komprimierungsregel beschränkt diese Zusammenfassung auf {members}; andere Gruppenmitglieder dienen nie als Ersatz. Spätere Turns folgen ihren eigenen Regeln.",
     "Rule {n} ({when}) restricts turn {turn} to {members}; other group members are never used as fallbacks.": "Regel {n} ({when}) beschränkt Turn {turn} auf {members}; andere Gruppenmitglieder dienen nie als Ersatz.",
     "Only these members": "Nur diese Mitglieder versuchen",

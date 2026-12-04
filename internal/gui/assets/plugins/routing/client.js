@@ -10499,6 +10499,7 @@ function routingPage(part) {
     // a condition taken off is the value saved for none, as before
     const condNone = { intent: "", tokens: 0, images: false, effort: "", compact: false, agents: [], folders: [], exceptFolders: [], time: null };
     const addCond = (r, k) => {
+      if (k === "anyTokens") { r.tokens = 0; setWhere(r, "tokens", { op: "gte", value: "0" }); k = "tokens"; }
       // a new rule's intent box left empty gives way to the condition
       // picked instead (MinglunZhu on X: hours took an × and a +)
       if (k !== "intent" && !r.intent?.trim()) openedOf(r).delete("intent");
@@ -10705,22 +10706,23 @@ function routingPage(part) {
           let tw = !r.tokens ? whereOf(r, "tokens") || null : null;
           if (tw) inPill.add(tw);
           const n = () => tw ? +tw.value || 0 : r.tokens;
-          const tk = el("span", "rt-cond tk" + (n() ? " on" : ""));
+          const hasN = () => n() > 0 || tw?.value === "0";
+          const tk = el("span", "rt-cond tk" + (hasN() ? " on" : ""));
           tk.onclick = (e) => { if (e.target === tk || e.target.tagName === "SPAN") ti.focus(); };
-          const ti = input(n() ? String(n()) : "", "", "number");
+          const ti = input(hasN() ? String(n()) : "", "", "number");
           ti.min = "0"; ti.step = "1000";
-          const setN = (v) => { if (tw) tw.value = v ? String(v) : ""; else r.tokens = v; tk.classList.toggle("on", !!v); };
+          const setN = (v) => { if (tw) tw.value = ti.value.trim() ? String(v) : ""; else r.tokens = v; tk.classList.toggle("on", hasN()); };
           ti.oninput = () => { setN(Math.max(0, parseInt(ti.value, 10) || 0)); warn(); };
           ti.onkeydown = (e) => e.stopPropagation();
           const to = opBtn(TOKEN_OPS[tw?.op || "gte"], [
             { value: "gte", label: "≥" }, { value: "gt", label: ">" }, { value: "lt", label: "<" }, { value: "lte", label: "≤" },
           ], () => tw?.op || "gte", (op) => {
-            const v = n();
+            const v = n(), filled = ti.value.trim() !== "";
             if (tw) r.where = r.where.filter((c) => c !== tw);
             tw = null;
             r.tokens = 0;
-            if (op === "gte") r.tokens = v;
-            else { tw = { field: "tokens", op, value: v ? String(v) : "" }; r.where = [...(r.where || []), tw]; inPill.add(tw); }
+            if (op === "gte" && v > 0) r.tokens = v;
+            else { tw = { field: "tokens", op, value: filled ? String(v) : "" }; r.where = [...(r.where || []), tw]; inPill.add(tw); }
             to.textContent = TOKEN_OPS[op];
             warn();
           });
@@ -10949,6 +10951,7 @@ function routingPage(part) {
         // the quiet + that adds a condition: what the rule doesn't show yet,
         // in the app's menu; said in words while the rule has none
         const free = COND_KINDS.filter(([k, , p]) => (p || !r.pause) && !kinds.includes(k));
+        if (!r.pause && !(r.where || []).some((c) => c.field === "tokens" && c.op === "gte" && c.value === "0")) free.unshift(["anyTokens", "Any token count"]);
         if (free.length) {
           const add = el("button", "rt-addc" + (kinds.length ? "" : " wide"));
           add.type = "button";
@@ -11432,7 +11435,7 @@ function routingPage(part) {
           : t("Rule {n}: the hours are two times like 09:00 and 18:00", { n: badTime + 1 }), "warn");
       }
       // a condition left without its value is none (an emptied box)
-      for (const r of d.rules) if (r.where) { r.where = r.where.filter((c) => c.field === "subagent" || String(c.value ?? "").trim() && !(c.field === "tokens" && !(+c.value > 0))); if (!r.where.length) delete r.where; }
+      for (const r of d.rules) if (r.where) { r.where = r.where.filter((c) => c.field === "subagent" || String(c.value ?? "").trim() && !(c.field === "tokens" && !(+c.value >= 0))); if (!r.where.length) delete r.where; }
       const badRe = d.rules.findIndex((r) => (r.where || []).some((c) => { if (!TEXT_FIELDS.includes(c.field) || c.op !== "matches") return false; try { new RegExp(c.value); return false; } catch { return true; } }));
       if (badRe >= 0) return status(t("Rule {n}: what it matches isn't a regular expression", { n: badRe + 1 }), "warn");
       // a folder is a whole path (provider.cleanFolder)

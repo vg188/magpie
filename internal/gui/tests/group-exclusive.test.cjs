@@ -9,11 +9,11 @@ const { chromium, webkit } = require("playwright");
 const assets = path.resolve(__dirname, "../assets");
 const members = ["a/gpt", "b/hy"];
 const models = members.map((id) => ({ id, name: id, providerName: id[0], icon: "generic", context: 400000 }));
-const keys = ["Edit", "Save", "Only these members", "Allow other members as fallbacks",
+const keys = ["Edit", "Save", "Any token count", "Only these members", "Allow other members as fallbacks",
   "Only the listed members are tried; failures never open other group members."];
 
 function serve(lang, posts) {
-  let rules = [{ use: members[1], compact: true }, { use: members[0], where: [{ field: "tokens", op: "gte", value: "0" }] }];
+  let rules = [{ use: members[1], compact: true }, { use: members[0], tokens: 1 }];
   const groups = () => ({ models, pools: [], groups: [{ id: "g", name: "GPT and compaction", members, routing: "order", affinity: "off", ready: true,
     rules: structuredClone(rules), memberInfo: members.map((id) => ({ id, ready: true })) }] });
   return async (route) => {
@@ -86,6 +86,18 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await only(0, w["Only these members"]);
       await only(1, w["Only these members"]);
       assert.equal(await ed.locator(".rt-only").count(), 2);
+      const anyTokens = async () => {
+        await ed.locator(".rt-rule").nth(1).locator(".rt-addc").click();
+        await page.locator(".row-menu .rm-item", { hasText: w["Any token count"] }).click();
+      };
+      await anyTokens();
+      const count = ed.locator(".rt-rule").nth(1).locator(".rt-cond.tk input");
+      assert.equal(await count.inputValue(), "0", "the explicit catch-all is visible");
+      await count.fill("");
+      await ed.getByRole("button", { name: w.Save, exact: true }).click();
+      assert.equal(await ed.isVisible(), true, "an emptied condition is not a catch-all");
+      assert.deepEqual(posts, [], "invalid empty conditions never save");
+      await anyTokens();
       assert.deepEqual(posts, [], "a menu action changes only the draft");
       const saved = await save();
       assert.deepEqual(saved.rules.map((r) => [r.use, r.only]), [[members[1], true], [members[0], true]]);

@@ -33,12 +33,12 @@ type RuleHit struct {
 	Use string `json:"use,omitempty"` // the member it puts first
 	// More: the members the rule names after Use (provider.Rule.More), in
 	// order: they go next, before Then
-	More []string `json:"more,omitempty"`
-	Only bool     `json:"only,omitempty"` // Uses are the complete candidate list
-	Default bool  `json:"default,omitempty"` // RuleMode's unmatched destination, not a failed rule's fallback
-	Mode string `json:"mode,omitempty"` // RuleMode keeps routing separate from provider retry policies
-	When []string `json:"when,omitempty"`
-	Held bool     `json:"held,omitempty"` // decided when the turn began
+	More    []string `json:"more,omitempty"`
+	Only    bool     `json:"only,omitempty"`    // Uses are the complete candidate list
+	Default bool     `json:"default,omitempty"` // RuleMode's unmatched destination, not a failed rule's fallback
+	Mode    string   `json:"mode,omitempty"`    // RuleMode keeps routing separate from provider retry policies
+	When    []string `json:"when,omitempty"`
+	Held    bool     `json:"held,omitempty"` // decided when the turn began
 	// Waits: the turn began before magpie saw it (or its rule was changed
 	// since), so no rule moves it; the next turn is looked at afresh
 	Waits bool `json:"waits,omitempty"`

@@ -15,11 +15,17 @@ func TestCustomRetryRuleModeGroupValidation(t *testing.T) {
 		if err != nil || g.Routing != RuleMode || g.Pick != pick || !g.Ruled() || pools(g.Routing) {
 			t.Fatalf("rule mode validation lost its mode or unmatched destination: %+v %v", g, err)
 		}
-		if err := SaveGroup(g); err != nil { t.Fatal(err) }
+		if err := SaveGroup(g); err != nil {
+			t.Fatal(err)
+		}
 		shared, err := ShareGroup("g")
-		if err != nil { t.Fatal(err) }
+		if err != nil {
+			t.Fatal(err)
+		}
 		var s SharedGroup
-		if err := json.Unmarshal([]byte(shared), &s); err != nil { t.Fatal(err) }
+		if err := json.Unmarshal([]byte(shared), &s); err != nil {
+			t.Fatal(err)
+		}
 		if s.Group.Routing != RuleMode || s.Group.Pick != pick || !slices.Equal(s.Group.Members, members) {
 			t.Fatalf("rule mode share lost its explicit unmatched destination: %+v", s.Group)
 		}

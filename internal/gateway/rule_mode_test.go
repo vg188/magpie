@@ -21,20 +21,20 @@ import (
 // do not consume replies. Its recording is safe under concurrent handlers.
 type ruleModeReply struct {
 	status int
-	body string
-	cut bool
+	body   string
+	cut    bool
 }
 
 type ruleModeCall struct {
 	Path, Model string
-	Stream bool
+	Stream      bool
 }
 
 type ruleModeVendor struct {
-	mu sync.Mutex
+	mu      sync.Mutex
 	replies []ruleModeReply
-	calls []ruleModeCall
-	seen chan struct{}
+	calls   []ruleModeCall
+	seen    chan struct{}
 }
 
 const ruleModeChatStream = "data: {\"id\":\"ok\",\"object\":\"chat.completion.chunk\",\"model\":\"m\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"hello\"}}]}\n\ndata: {\"id\":\"ok\",\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"
@@ -48,8 +48,8 @@ func (v *ruleModeVendor) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var ask struct {
-		Model string `json:"model"`
-		Stream bool `json:"stream"`
+		Model  string `json:"model"`
+		Stream bool   `json:"stream"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&ask); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
@@ -139,7 +139,9 @@ func ruleModeGateway(t *testing.T, finished ...chan struct{}) *httptest.Server {
 	handler := New().Handler()
 	gw := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		handler.ServeHTTP(w, r)
-		if len(finished) > 0 { finished[0] <- struct{}{} }
+		if len(finished) > 0 {
+			finished[0] <- struct{}{}
+		}
 	}))
 	t.Cleanup(gw.Close)
 	return gw
@@ -299,7 +301,7 @@ func TestCustomRetryRuleModeRematchesToolRound(t *testing.T) {
 	if code, out := ruleModePost(t, gw, "/v1/chat/completions", exclusiveNormal); code != 200 {
 		t.Fatalf("first request: %d %s", code, out)
 	}
-	body := `{"model":"group/g","messages":[{"role":"user","content":"hi"},{"role":"assistant","tool_calls":[{"id":"one","type":"function","function":{"name":"read_file","arguments":"{}"}}]},{"role":"tool","tool_call_id":"one","content":"`+strings.Repeat("long tool result ", 2000)+`"}]}`
+	body := `{"model":"group/g","messages":[{"role":"user","content":"hi"},{"role":"assistant","tool_calls":[{"id":"one","type":"function","function":{"name":"read_file","arguments":"{}"}}]},{"role":"tool","tool_call_id":"one","content":"` + strings.Repeat("long tool result ", 2000) + `"}]}`
 	code, out := ruleModePost(t, gw, "/v1/chat/completions", body)
 	if code != 200 || len(a.requests()) != 1 || len(b.requests()) != 1 {
 		t.Fatalf("rule mode reused a within-turn decision: %d %s (a %+v b %+v)", code, out, a.requests(), b.requests())
@@ -308,7 +310,7 @@ func TestCustomRetryRuleModeRematchesToolRound(t *testing.T) {
 
 func TestCustomRetryRuleModeHTTP200Disconnect(t *testing.T) {
 	fresh(t)
-	a := &ruleModeVendor{replies: []ruleModeReply{{200, sse(`event: response.created`+"\n"+`data: {"type":"response.created","response":{"id":"cut","object":"response","status":"in_progress","output":[]}}`), true}, {200, "", false}}}
+	a := &ruleModeVendor{replies: []ruleModeReply{{200, sse(`event: response.created` + "\n" + `data: {"type":"response.created","response":{"id":"cut","object":"response","status":"in_progress","output":[]}}`), true}, {200, "", false}}}
 	b := &ruleModeVendor{}
 	ruleModeProvider(t, "a", provider.Responses, a)
 	ruleModeProvider(t, "b", provider.Chat, b)
@@ -368,7 +370,7 @@ func TestCustomRetryRuleModeStopsOnCancellation(t *testing.T) {
 			resp.Body.Close()
 		}
 	}()
-	deadline := time.NewTimer(30*time.Second)
+	deadline := time.NewTimer(30 * time.Second)
 	defer deadline.Stop()
 	for i := 0; i < 3; i++ {
 		select {
@@ -413,8 +415,12 @@ func TestCustomRetryRuleModeDoesNotRestartProviderPolicy(t *testing.T) {
 			body := exclusiveNormal
 			if outerMode != "" {
 				pick := ""
-				if outerMode == provider.RuleMode { pick = "group/g" }
-				if err := provider.SaveGroup(provider.Group{ID: "outer", Name: "Outer", Members: []string{"group/g", "c/m"}, Routing: outerMode, Pick: pick, Patience: 10, Affinity: provider.AffinityOff}); err != nil { t.Fatal(err) }
+				if outerMode == provider.RuleMode {
+					pick = "group/g"
+				}
+				if err := provider.SaveGroup(provider.Group{ID: "outer", Name: "Outer", Members: []string{"group/g", "c/m"}, Routing: outerMode, Pick: pick, Patience: 10, Affinity: provider.AffinityOff}); err != nil {
+					t.Fatal(err)
+				}
 				body = strings.Replace(body, "group/g", "group/outer", 1)
 			}
 			customPolicyOn(t, "a", testCustomPolicy(503, 0, "fallback"))
@@ -433,14 +439,15 @@ func TestCustomRetryRuleModeKeepsGatewayKeyRoutingOut(t *testing.T) {
 	ruleModeProvider(t, "b", provider.Chat, b)
 	ruleModeGroup(t, "a/m", []provider.Rule{{Use: "b/m", Compact: true}})
 	keys, secrets := newCaller(t, "Override")
-	if _, err := access.Update("rule-mode-key", access.Change{Key: keys[0].ID, Routing: provider.Rotate}); err != nil { t.Fatal(err) }
+	if _, err := access.Update("rule-mode-key", access.Change{Key: keys[0].ID, Routing: provider.Rotate}); err != nil {
+		t.Fatal(err)
+	}
 	gw := ruleModeGateway(t)
-	code, out := ruleModePost(t, gw, "/v1/chat/completions", exclusiveNormal, [2]string{"Authorization", "Bearer "+secrets[0]})
+	code, out := ruleModePost(t, gw, "/v1/chat/completions", exclusiveNormal, [2]string{"Authorization", "Bearer " + secrets[0]})
 	if code != 200 || len(a.requests()) != 1 || len(b.requests()) != 0 {
 		t.Fatalf("gateway key routing overrode rule mode: %d %s (a %+v b %+v)", code, out, a.requests(), b.requests())
 	}
 }
-
 
 func TestCustomRetryRuleModeInvalidRequestFailsClosed(t *testing.T) {
 	fresh(t)
@@ -460,7 +467,7 @@ func TestCustomRetryRuleModeNonStreamHTTP200Disconnect(t *testing.T) {
 	b := &ruleModeVendor{}
 	ruleModeProvider(t, "a", provider.Responses, a)
 	ruleModeProvider(t, "b", provider.Chat, b)
-	ruleModeGroup(t, "a/m", []provider.Rule{{Use:"b/m", Compact:true}})
+	ruleModeGroup(t, "a/m", []provider.Rule{{Use: "b/m", Compact: true}})
 	customPolicyOn(t, "a", testCustomPolicy(502, 1, "fallback"))
 	code, out := ruleModePost(t, ruleModeGateway(t), "/v1/responses", `{"model":"group/g","input":"hi"}`)
 	if code != 200 || len(a.requests()) != 2 || len(b.requests()) != 0 || !strings.Contains(out, "hello") {
@@ -475,7 +482,9 @@ func TestCustomRetryRuleModeNestedRejectsUnmatched(t *testing.T) {
 	ruleModeProvider(t, "b", provider.Chat, b)
 	ruleModeProvider(t, "c", provider.Chat, c)
 	ruleModeGroup(t, "", nil)
-	if err := provider.SaveGroup(provider.Group{ID:"outer", Name:"Outer", Members:[]string{"group/g", "c/m"}, Routing:provider.Ordered, Patience:provider.PatienceOff}); err != nil { t.Fatal(err) }
+	if err := provider.SaveGroup(provider.Group{ID: "outer", Name: "Outer", Members: []string{"group/g", "c/m"}, Routing: provider.Ordered, Patience: provider.PatienceOff}); err != nil {
+		t.Fatal(err)
+	}
 	code, out := ruleModePost(t, ruleModeGateway(t), "/v1/chat/completions", strings.Replace(exclusiveNormal, "group/g", "group/outer", 1))
 	if code != 503 || !strings.Contains(out, "no routing rule matched and no unmatched destination is set") || len(a.requests())+len(b.requests())+len(c.requests()) != 0 {
 		t.Fatalf("nested rule mode escaped its unmatched rejection: %d %s (a %+v b %+v c %+v)", code, out, a.requests(), b.requests(), c.requests())
@@ -485,11 +494,11 @@ func TestCustomRetryRuleModeNestedRejectsUnmatched(t *testing.T) {
 func TestCustomRetryRuleModeAllowsExplicitMoreOnly(t *testing.T) {
 	fresh(t)
 	a, c := &ruleModeVendor{}, &ruleModeVendor{}
-	b := &ruleModeVendor{replies:[]ruleModeReply{{503, ruleModeFailure, false}}}
+	b := &ruleModeVendor{replies: []ruleModeReply{{503, ruleModeFailure, false}}}
 	ruleModeProvider(t, "a", provider.Chat, a)
 	ruleModeProvider(t, "b", provider.Chat, b)
 	ruleModeProvider(t, "c", provider.Chat, c)
-	ruleModeGroup(t, "c/m", []provider.Rule{{Use:"b/m", More:[]string{"a/m"}, Where:[]provider.Cond{{Field:"tokens", Op:"gte", Value:"0"}}}},
+	ruleModeGroup(t, "c/m", []provider.Rule{{Use: "b/m", More: []string{"a/m"}, Where: []provider.Cond{{Field: "tokens", Op: "gte", Value: "0"}}}},
 		func(g *provider.Group) { g.Members = []string{"b/m", "c/m", "a/m"} })
 	customPolicyOn(t, "b", testCustomPolicy(503, 0, "fallback"))
 	code, out := ruleModePost(t, ruleModeGateway(t), "/v1/chat/completions", exclusiveNormal)

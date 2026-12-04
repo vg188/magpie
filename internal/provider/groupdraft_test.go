@@ -173,8 +173,10 @@ func TestCustomRetryRuleModeDraftKeepsUnmatchedDestination(t *testing.T) {
 	for _, pick := range []string{"deepseek/deepseek-v4-pro", ""} {
 		before := Group{ID: "mine", Name: "Mine", Members: []string{"deepseek/deepseek-v4-pro", "deepseek/deepseek-v4-flash"}, Routing: RuleMode, Pick: pick}
 		a := draftOf(before)
-		if a.Pick != pick || a.Routing != RuleMode { t.Fatalf("draft lost its unmatched destination: %+v", a) }
-		answer := `{"name":"Mine","members":["deepseek/deepseek-v4-pro","deepseek/deepseek-v4-flash"],"routing":"rules","pick":"`+pick+`","rules":[{"use":"deepseek/deepseek-v4-flash","compact":true}]}`
+		if a.Pick != pick || a.Routing != RuleMode {
+			t.Fatalf("draft lost its unmatched destination: %+v", a)
+		}
+		answer := `{"name":"Mine","members":["deepseek/deepseek-v4-pro","deepseek/deepseek-v4-flash"],"routing":"rules","pick":"` + pick + `","rules":[{"use":"deepseek/deepseek-v4-flash","compact":true}]}`
 		f := &fakeDrafter{answers: []string{answer}}
 		d, err := DraftGroup(context.Background(), DraftAsk{Text: "Keep the destinations, add compaction", Before: &before}, f.ask)
 		if err != nil || d.Group.Routing != RuleMode || d.Group.Pick != pick || d.Group.ID != before.ID {
@@ -187,7 +189,9 @@ func TestCustomRetryRuleModeDraftKeepsUnmatchedDestination(t *testing.T) {
 	if !strings.Contains(draftSystem, `"routing": "rules"`) || !strings.Contains(draftSystem, `"pick": "" rejects`) {
 		t.Fatal("smart draft was not told how strict rule routing works")
 	}
-	known := map[string]bool{"deepseek/deepseek-v4-pro":true, "deepseek/deepseek-v4-flash":true}
-	_, err := groupOfDraft(DraftAnswer{Name:"Bad", Members:[]string{"deepseek/deepseek-v4-pro"}, Routing:RuleMode, Pick:"deepseek/deepseek-v4-flash"}, DraftAsk{}, known, nil)
-	if err == nil { t.Fatal("a draft accepted an unmatched destination outside its members") }
+	known := map[string]bool{"deepseek/deepseek-v4-pro": true, "deepseek/deepseek-v4-flash": true}
+	_, err := groupOfDraft(DraftAnswer{Name: "Bad", Members: []string{"deepseek/deepseek-v4-pro"}, Routing: RuleMode, Pick: "deepseek/deepseek-v4-flash"}, DraftAsk{}, known, nil)
+	if err == nil {
+		t.Fatal("a draft accepted an unmatched destination outside its members")
+	}
 }

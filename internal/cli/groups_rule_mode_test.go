@@ -12,7 +12,7 @@ func TestCustomRetryRuleModeGroupCLI(t *testing.T) {
 	resolve := func(v string) (string, error) { return "", fmt.Errorf("unexpected resolve: %s", v) }
 	for _, word := range []string{"rules", "rule", "rule-mode"} {
 		g := provider.Group{Members: []string{"b/summary", "a/main"}}
-		if err := applyGroupPairs(&g, []string{"routing="+word, "unmatched=main"}, resolve, false); err != nil || g.Routing != provider.RuleMode || g.Pick != "a/main" {
+		if err := applyGroupPairs(&g, []string{"routing=" + word, "unmatched=main"}, resolve, false); err != nil || g.Routing != provider.RuleMode || g.Pick != "a/main" {
 			t.Fatalf("rule mode CLI did not preserve the chosen destination: %+v %v", g, err)
 		}
 		if err := applyGroupPairs(&g, []string{"unmatched=reject"}, resolve, false); err != nil || g.Pick != "" || g.Routing != provider.RuleMode {

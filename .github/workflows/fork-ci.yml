@@ -15,7 +15,7 @@ on:
         type: boolean
         default: false
       ui_only:
-        description: 'Diagnose the update and Library pages without rerunning backend suites'
+        description: 'Run static and browser suites without compiling backend tests'
         type: boolean
         default: false
   workflow_call:
@@ -263,7 +263,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        suite: ${{ inputs.ui_only && fromJSON('["updates","upstream"]') || fromJSON('["policy","routing","updates","upstream"]') }}
+        suite: [policy, routing, updates, upstream]
     env:
       NODE_PATH: ${{ github.workspace }}/.github/ui-preview/node_modules
       BROWSER: ${{ matrix.browser }}

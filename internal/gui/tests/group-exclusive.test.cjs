@@ -28,7 +28,8 @@ function serve(lang, posts) {
       return json({ mine: true, now: new Date().toISOString(), seq: 1, totals: { requests: 0, rerouted: 0, errors: 0 }, routes: [] });
     }
     if (url.pathname === "/api/gateway/history") return json({ cut: false, days: [], routes: [] });
-    if (url.pathname.startsWith("/api/groups/")) {
+    if (url.pathname === "/api/groups/savings") return json({});
+    if (url.pathname.startsWith("/api/groups/") && route.request().method() === "POST") {
       const body = route.request().postDataJSON();
       posts.push({ path: url.pathname, body });
       if (url.pathname === "/api/groups/save") rules = structuredClone(body.rules);

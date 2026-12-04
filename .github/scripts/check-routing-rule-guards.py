@@ -56,9 +56,12 @@ CASES = [
         "internal/gateway/rules.go": lambda s: replace(s,
             "had, within = false, false", "had = false"),
     }, "^TestCustomRetryRuleModeRematchesToolRound$", "rule mode reused a within-turn decision"),
-    ("rule-mode-provider-budgets", {
+    ("rule-mode-provider-terminal", {
+        # Exhausted custom fallbacks finish before group patience is reached.
+        # Break that actual terminal decision, not an unreachable wait branch.
         "internal/gateway/gateway.go": lambda s: replace(s,
-            "if patienceSpared(r) || ruleMode {", "if patienceSpared(r) || ruleMode && false {"),
+            'if d.action != "magpie" {',
+            'if d.action != "magpie" && !(d.action == "fallback" && last) {'),
     }, "^TestCustomRetryRuleModeDoesNotRestartProviderPolicy$", "rule mode restarted the exhausted provider policy"),
     ("rule-mode-key-routing", {
         "internal/gateway/key_routing.go": lambda s: replace(s,

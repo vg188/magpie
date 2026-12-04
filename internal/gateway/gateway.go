@@ -4052,7 +4052,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	}
 	if len(cands) == 0 {
 		call.Status, call.Error = 404, "no member ready"
-		writeError(w, from, 404, fmt.Sprintf("none of %s's models is ready", call.Model))
+		msg := fmt.Sprintf("none of %s's models is ready", call.Model)
+		if hit != nil && hit.Mode == provider.RuleMode {
+			call.Status, call.Error = http.StatusServiceUnavailable, "none of the rule-mode destination's members is available"
+			if hit.Default && hit.Use == "" {
+				call.Error = "no routing rule matched and no unmatched destination is set"
+			}
+			msg = call.Error
+		}
+		writeError(w, from, call.Status, msg)
 		turnedAway()
 		return
 	}
@@ -5484,6 +5492,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			call.Millis = time.Since(start).Milliseconds()
 			logged()
 			break
+		}
+		// A JSON reply is still held here. Judge a cut transport before settle
+		// releases it; otherwise a non-stream 200 bypasses the user's policy.
+		if custom && hw.whole && !hw.passing && !hw.ended && hw.failure == 0 && hw.status < 400 && call.Error != "" && r.Context().Err() == nil {
+			hw.failure, hw.failMsg = http.StatusBadGateway, call.Error
 		}
 		hw.settle()
 		if hw.handedOver {

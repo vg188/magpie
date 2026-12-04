@@ -439,7 +439,7 @@ func TestCustomRetryRuleModeKeepsGatewayKeyRoutingOut(t *testing.T) {
 	ruleModeProvider(t, "b", provider.Chat, b)
 	ruleModeGroup(t, "a/m", []provider.Rule{{Use: "b/m", Compact: true}})
 	keys, secrets := newCaller(t, "Override")
-	if _, err := access.Update("rule-mode-key", access.Change{Key: keys[0].ID, Routing: provider.Rotate}); err != nil {
+	if _, err := access.Update("routing-key", access.Change{Key: keys[0].ID, Routing: provider.Rotate}); err != nil {
 		t.Fatal(err)
 	}
 	gw := ruleModeGateway(t)

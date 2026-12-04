@@ -31,6 +31,11 @@ policy own retries; `serve` disables group Patience rounds for rule-mode hits,
 including nested ones. Explicit `more` remains available to a provider policy's
 next-candidate action. A response already sent is not silently replayed, and
 client cancellation stops continuing retries.
+For custom provider policies, a held non-stream JSON response whose transport
+failed is classified before `holdWriter.settle` can release it. A severed 200
+therefore reaches the same policy as a pre-content stream failure, rather than
+being sent as an incomplete successful JSON reply. Other error modes retain
+their previous settlement path.
 
 The editor, CLI `routing=rules unmatched=<member|reject>`, and TUI `U` expose the
 same `Group.Pick`. Smart drafts carry that pick through

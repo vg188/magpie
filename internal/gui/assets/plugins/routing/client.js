@@ -10879,13 +10879,18 @@ function routingPage(part) {
     const unmatchedPick = el("button", "proto");
     unmatchedPick.type = "button";
     unmatchedPick.setAttribute("aria-label", t("Unmatched requests"));
+    menuOpener(unmatchedPick);
     const drawUnmatched = () => {
       unmatched.hidden = d.routing !== "rules";
       unmatchedPick.replaceChildren(el("span", "", d.pick ? memberName(d.pick) : t("Reject request")), svg(CHEV, 10, 1.8));
     };
-    unmatchedPick.onclick = () => openProtoMenu(unmatchedPick,
-      [{ v: "", name: "Reject request", note: "" }, ...d.members.map((id) => ({ v: id, name: memberName(id), literalName: true, note: "" }))],
-      d.pick || "", (v) => { d.pick = v; drawUnmatched(); }, "Unmatched requests");
+    unmatchedPick.onclick = (e) => {
+      e.stopPropagation();
+      if (unmatchedPick.classList.contains("open")) return closeProtoMenu();
+      openProtoMenu(unmatchedPick,
+        [{ v: "", name: "Reject request", note: "" }, ...d.members.map((id) => ({ v: id, name: memberName(id), literalName: true, note: "" }))],
+        d.pick || "", (v) => { d.pick = v; drawUnmatched(); }, "Unmatched requests");
+    };
     unmatched.append(el("span", "lab", t("Unmatched requests")), unmatchedPick,
       el("div", "hint", t("Choose the destination for requests that match no rule.")));
     drawUnmatched();

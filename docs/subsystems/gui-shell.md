@@ -427,7 +427,11 @@ member is itself a group of several providers, its logo is a stack
 (`groupIcons` longer than one), and then the list is `.rt-mstacks`: every
 member's slot is the widest stack's 68px, so the names start in one column,
 as on the groups' cards (#4549). A list of single logos keeps them at their
-own width. See `group-member-stack-width.test.cjs`.
+own width. See `group-member-stack-width.test.cjs`. The groups' cards
+do the same (`logoCell`): their logo cell is as wide as the widest stack
+in the list, so a list whose groups each have one logo leaves no blank
+before the names (the owner, 12-04; `routing-saved.test.cjs`,
+`routing-group-row-align.test.cjs`).
 
 ### Routing key labels
 
@@ -736,6 +740,41 @@ cards and never asks. `savingLine` draws nothing for a group with no priced call
 than a cent saved. It reads nothing but the usage ledger, so it adds
 nothing to a request. See `group_savings_test.go` and
 `routing-group-savings.test.cjs`.
+
+The same sum over every group is said in large type where magpie opens
+(`plugins/routing/saved.js`): a card at the top of the window sidebar's
+foot, over Settings, that opens the Routing groups page; a line at the
+top of the tray panel, over every tab (its period in the tooltip, the
+panel being too narrow to say it whole), that opens them in the window; and
+over the Routing groups page, the figure with its days drawn (what each
+day cost beside what it would have on the priciest members), each
+group's row with what it saved and its own days in a small line (picking
+a row draws the chart of that group's days alone, until it is picked
+again), the last 7 days, 30 days or all time (30 days unless the
+reader picked another, kept in `magpie.savedPeriod`), and Share, which
+copies a sentence with the sum and usemagpie.ai. `GET
+/api/groups/saved?period=` (`routingSavings`) answers it: the same
+calls priced the same way (`sumSavings`, shared with `groupSavings`),
+summed, by group most saved first, and by day in this computer's zone,
+every day of the period there, each group's own days beside them
+(`daily`, [cost, alone] a day), kept a minute a period. Nothing is shown
+anywhere until a period saved a cent; the page asks at most once a
+minute, on focus, and only while routing groups are on. With motion
+on, each figure rolls from what that place last said to the new one
+(`roll`, under 0.9s, a strong ease-out), a new period's or group's
+chart sweeps in from the left, and the group rows come in once, 28ms
+apart; with motion reduced (the system's or Settings') each only fades.
+See `TestRoutingSaved` and `routing-saved.test.cjs`.
+
+On the Routing stage, a request a group made cheaper says so as its
+answer lands: a coin turns and rises from its agent with "Saved $…"
+(`coin` in `plugins/routing/client.js`), gone in under two seconds,
+only faded with motion reduced. The trace gives each route priced
+whole the cost its calls would have had on its group's priciest member
+(`alone`, `routeAlone` in `group_savings.go`, the same price
+`dearMembers` gives the groups page, kept a minute); a route of no
+group, not priced whole, or that saved nothing has no coin. See
+`TestRouteAloneOnItsGroupsPriciest` and `routing-saved-coin.test.cjs`.
 
 ### How long a group's classifier keeps turns waiting
 

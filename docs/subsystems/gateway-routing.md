@@ -2653,7 +2653,13 @@ sidebar's head, in both its languages) it is served as "magpie chat"
 served unchanged.
 `chatpage/magpie.js`, added to its index.html, gives the page the key
 `magpie-deepseek-chat` on this computer (an agent key, counted as
-`deepseek-chat`) and draws a model picker in its top bar, read from
+`deepseek-chat`) on every load, a key typed there before included, and
+hides Settings › Data's API key cell, so the page never asks for a key
+there (canlee886 on X: it did, beside a gateway key that can't be
+changed). The key grants nothing a loopback caller hasn't already; at
+another computer's address nothing is stored and the cell stays, since
+that caller needs an enabled gateway key (`TestChatPageKeyClasses`,
+`chat-page-key.test.cjs`). It also draws a model picker in its top bar, read from
 `GET /deepseek-chat/models` (the caller's models, a DeepSeek flash model
 first as the page's default) and sent as the `magpie_chat_model` cookie.
 It also keeps a past conversation's "…" shown while its menu is open: the
@@ -2725,8 +2731,8 @@ Tests: `TestChatPageOpensWithoutAKey`, `TestChatPageConversation`,
 `TestChatPageSearchesAndReadsLinks`, `TestChatPageFiles`,
 `TestTextCallsCitationAfterItsBlock`, `TestKeyConcurrencyChatPage`,
 `TestChatPageDrawsImages`, `TestChatPageSearchLine`,
-`gateway-chat-page.test.cjs`,
-`chat-page-images.test.cjs`.
+`TestChatPageKeyClasses`, `gateway-chat-page.test.cjs`,
+`chat-page-images.test.cjs`, `chat-page-key.test.cjs`.
 
 ## Turning provider search off
 
@@ -4054,6 +4060,27 @@ the ledger and are held to the pick at the seed.
 
 Covered by `TestAddedProviderTakesNoAutomaticPick`,
 `TestAutoPicksSeededFromTheLedger` and `TestClaudeAccountAddedTakesNoImages`.
+
+## A plan's flagship is no reason to pick it
+
+The tiers above put a Claude or Codex account first because its plan is
+paid for already, which holds for its small model. With only a flagship
+enabled on it (no model with a small-tier word, `smallCand.large`:
+Opus, Sonnet, GPT-6.1 Sol), the tier put every image, and through
+`AutoVision` memory's distill and dream, Discover's translations and group
+drafts, on that flagship, and its hold kept them there after a key with a
+Flash was added (#8989). `seersRankedHeld` now ranks such an account as
+another account's (after every API key, by cost), and not held first;
+`autoSearcherReady` ranks a Claude account that would search on a flagship
+after every other searcher (`choreFlagshipRank`), its hold too, and
+`searchTurn` asks it last of those with allowance when the pick fails. A Codex
+account searches with the backend's own search, which spends no model, so
+it keeps its rank. The flagship is still picked when nothing else can see
+or search, and a small model enabled on the plan ranks it first again. No
+automatic pick follows the model a conversation asked for, an `auto/`
+group or a routing group: a group is used only when picked in Settings or
+in the Memory tab. Covered by `TestAutoVisionNotOnAPlansFlagship` and
+`TestAutoSearcherNotOnAPlansFlagship`.
 
 ## Hidden image models
 

@@ -268,7 +268,7 @@ jobs:
     if: ${{ !inputs.format_only }}
     name: Pages (${{ matrix.browser }}, ${{ matrix.suite }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -295,7 +295,7 @@ jobs:
           npm install --prefix .github/ui-preview --ignore-scripts --no-audit --no-fund
           .github/ui-preview/node_modules/.bin/playwright install --with-deps "$BROWSER"
       - name: Real-page editor regressions (all five languages, wide and narrow)
-        timeout-minutes: 30
+        timeout-minutes: 60
         env:
           UI_ONLY: ${{ inputs.ui_only }}
           UI_SUITE: ${{ matrix.suite }}
@@ -316,6 +316,16 @@ jobs:
               internal/gui/tests/group-smart-create.test.cjs
               internal/gui/tests/group-smart-edit.test.cjs
               internal/gui/tests/group-template.test.cjs
+              internal/gui/tests/group-fold.test.cjs
+              internal/gui/tests/group-member-name-room.test.cjs
+              internal/gui/tests/group-member-stack-width.test.cjs
+              internal/gui/tests/group-select-copy.test.cjs
+              internal/gui/tests/routing-group-narrow.test.cjs
+              internal/gui/tests/routing-group-strategy.test.cjs
+              internal/gui/tests/routing-groups-page.test.cjs
+              internal/gui/tests/routing-manual.test.cjs
+              internal/gui/tests/routing-saved-coin.test.cjs
+              internal/gui/tests/routing-saved.test.cjs
               internal/gui/tests/routing-rule-ops.test.cjs
               internal/gui/tests/group-compact.test.cjs
               internal/gui/tests/group-context.test.cjs
@@ -338,6 +348,10 @@ jobs:
               internal/gui/tests/panel-artifacts-hide.test.cjs
               internal/gui/tests/panel-artifacts.test.cjs
               internal/gui/tests/chat-page-heading.test.cjs
+              internal/gui/tests/chat-page-key.test.cjs
+              internal/gui/tests/gateway-fold.test.cjs
+              internal/gui/tests/menu-scroll.test.cjs
+              internal/gui/tests/nav-pages-order.test.cjs
               internal/gui/tests/drag-cursor.test.cjs
               internal/gui/tests/panel-usage.test.cjs
               internal/gui/tests/sessions-said.test.cjs

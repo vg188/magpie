@@ -29,7 +29,12 @@ def no_rule_limit(text):
     return replace(text, "if hit.Only {", "if false {", 2)
 
 
+PACKAGES = {"rule-line-roundtrip": "./internal/provider"}
+
 CASES = [
+    ("rule-line-roundtrip", {
+        "internal/provider/ruleparse.go": lambda s: replace(s, "if r.Only {", "if false {"),
+    }, "^TestCustomRetryExclusiveRuleLineRoundTrip$", "exclusive rule changed during text round trip"),
     ("exclusive-candidates", {
         "internal/gateway/gateway.go": no_candidate_limit,
         "internal/gateway/rules.go": no_rule_limit,
@@ -77,7 +82,7 @@ for name, mutations, pattern, expected in CASES:
             (ROOT / relative).write_text(mutate(originals[relative].decode("utf-8")), encoding="utf-8")
         result = subprocess.run(
             ["go", "test", "-p", "2", "-tags", "nogui", "-count=1", "-timeout", "5m",
-             "./internal/gateway", "-run", pattern],
+             PACKAGES.get(name, "./internal/gateway"), "-run", pattern],
             cwd=ROOT, text=True, encoding="utf-8", errors="replace",
             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=360,
         )

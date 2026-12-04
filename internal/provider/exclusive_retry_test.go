@@ -1,6 +1,9 @@
 package provider
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestCustomRetryExclusiveRuleParseAndValidation(t *testing.T) {
 	g := Group{Members: []string{"a/m", "b/m"}}
@@ -49,5 +52,20 @@ func TestCustomRetryUntilCancellationKeepsDisabledRules(t *testing.T) {
 	p.Rules[0].Enabled = true
 	if err := p.Validate(); err == nil {
 		t.Fatal("enabled continuous rule accepted a zero-delay loop")
+	}
+}
+
+func TestCustomRetryExclusiveRuleLineRoundTrip(t *testing.T) {
+	g := Group{Members: []string{"a/m", "b/m"}}
+	for _, only := range []bool{false, true} {
+		r := Rule{Use: "a/m", More: []string{"b/m"}, Only: only, Where: []Cond{{Field: "tokens", Op: "gte", Value: "0"}}}
+		line := r.Line()
+		back, _, _, err := ParseRule(g, RuleWords(line))
+		if err != nil || back.Only != only || !slices.Equal(back.Uses(), r.Uses()) || !slices.Equal(back.Where, r.Where) {
+			t.Fatalf("exclusive rule changed during text round trip: line %q, rule %+v, error %v", line, back, err)
+		}
+		if slices.Contains(RuleWords(line), "only") != only {
+			t.Fatalf("exclusive flag appeared outside its opted-in rule: %q", line)
+		}
 	}
 }

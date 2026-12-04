@@ -533,5 +533,6 @@ intent="一个简单问题"（由分组的 classifier=<模型> 判断）· compa
 time=09:00-18:00（22:00-08:00 跨过午夜）· days=mon-fri · tz=Asia/Shanghai（不填则用这台电脑的时区）· folders=~/work/acme,~/oss · except-folders=~/old · at=<n> 指定它的位置
 when="effort is not off" · when="tokens < 20k" · when="agent is not codex" · when=subagent · when="message contains …" · when="system matches ^You are a title"
 use-effort=low|medium|high|xhigh|max：不管 Agent 要求什么，都以这个推理强度请求模型
+only：只尝试列出的模型，组内其他成员不作为回退
 或 pause=<模型> time=… days=… agents=… folders=… except-folders=…：届时把该模型排除在分组之外，连回退也不用`,
 }

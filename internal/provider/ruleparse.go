@@ -341,6 +341,9 @@ func (r Rule) Line() string {
 	if r.Pause {
 		out[0] = "pause=" + r.Use
 	}
+	if r.Only {
+		out = append(out, "only")
+	}
 	if r.UseEffort != "" {
 		out = append(out, "use-effort="+r.UseEffort)
 	}

@@ -68,6 +68,9 @@ const strings = [
   "Errors", "magpie handles", "Pass through", "Custom strategy", "Add retry rule", "Move retry rule up", "Remove retry rule", "Cancel",
   "Contains text", "Regular expression (RE2)", "Content matching", "When retries are exhausted", "Forward error",
   "No rules yet. Unmatched errors use the choice above.",
+  "Retry until success or cancellation",
+  "Retry-count and time budgets are ignored. Client cancellation and deadlines still stop retries; streamed content is never replayed.",
+  "When retrying until cancellation, use at least 100ms initial delay. Retry-After may extend the wait beyond the backoff cap.",
 ];
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
@@ -237,6 +240,63 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.locator(".row.provider", { hasText: "Configured Relay" }).click();
         await readyPolicy(page);
         assert.equal(await retryInput(page.locator(".retry-rule").first(), "name").inputValue(), "First custom rule");
+        assert.deepEqual(errors, []);
+      });
+      test(`${engine} ${lang} ${width}: continuing retries preserve dormant budgets and save only on Save`, async (t) => {
+        const { page, errors, posts, w } = await open(t, "Configured Relay");
+        const policy = await readyPolicy(page);
+        const until = policy.locator("input[data-retry-field='untilCanceled']");
+        assert.equal(await until.isChecked(), false);
+        await until.check();
+        assert.equal(await policy.locator("[data-retry-mode='bounded']").first().isVisible(), false);
+        assert.equal(await policy.locator("[data-retry-mode='until']").first().isVisible(), true);
+        for (const field of ["maxRetries", "maxElapsedMs"]) assert.equal(await retryInput(policy, field).isDisabled(), true);
+        assert.equal(await retryInput(policy.locator(".retry-rule").first(), "retries").isDisabled(), true);
+        assert.equal(await retryInput(policy.locator(".retry-rule").first(), "delayMs").isDisabled(), false);
+        assert.deepEqual(posts, [], "checking the box changes only the draft");
+        const saved = await save(page, posts, w);
+        assert.equal(saved.body.retryPolicy.untilCanceled, true);
+        assert.equal(saved.body.retryPolicy.maxRetries, 6);
+        assert.equal(saved.body.retryPolicy.maxElapsedMs, 120000);
+        assert.equal(saved.body.retryPolicy.rules[0].retries, 2);
+        await page.locator(".editor").waitFor({ state: "detached" });
+        await page.locator(".row.provider", { hasText: "Configured Relay" }).click();
+        await readyPolicy(page);
+        assert.equal(await until.isChecked(), true);
+        await until.uncheck();
+        assert.equal(await retryInput(policy, "maxRetries").isDisabled(), false);
+        const bounded = await save(page, posts, w);
+        assert.equal(bounded.body.retryPolicy.untilCanceled, false);
+        assert.equal(bounded.body.retryPolicy.maxRetries, 6);
+        assert.deepEqual(errors, []);
+      });
+      test(`${engine} ${lang} ${width}: continuing retry rejects an enabled zero-delay rule but preserves disabled rules`, async (t) => {
+        const { page, errors, posts, w } = await open(t, "Configured Relay");
+        const policy = await readyPolicy(page), first = policy.locator(".retry-rule").first();
+        await policy.locator("input[data-retry-field='untilCanceled']").check();
+        const delay = retryInput(first, "delayMs");
+        await delay.fill("0");
+        await page.locator(".editor .bar").getByRole("button", { name: w.Save, exact: true }).click();
+        assert.equal(posts.length, 0, "enabled zero-delay retries never reach the save API");
+        assert.equal(await delay.getAttribute("aria-invalid"), "true");
+        await first.locator("input[data-retry-field='enabled']").uncheck();
+        const saved = await save(page, posts, w);
+        assert.equal(saved.body.retryPolicy.untilCanceled, true);
+        assert.equal(saved.body.retryPolicy.rules[0].enabled, false);
+        assert.equal(saved.body.retryPolicy.rules[0].delayMs, 0);
+        assert.deepEqual(errors, []);
+      });
+      test(`${engine} ${lang} ${width}: canceling continuing retries leaves the saved policy unchanged`, async (t) => {
+        const { page, errors, posts, w } = await open(t, "Configured Relay");
+        const policy = await readyPolicy(page);
+        await policy.locator("input[data-retry-field='untilCanceled']").check();
+        await page.locator(".editor .bar").getByRole("button", { name: w.Cancel, exact: true }).click();
+        await page.locator("dialog.action-confirm[open] button").last().click();
+        await page.locator(".editor").waitFor({ state: "detached" });
+        assert.deepEqual(posts, []);
+        await page.locator(".row.provider", { hasText: "Configured Relay" }).click();
+        await readyPolicy(page);
+        assert.equal(await policy.locator("input[data-retry-field='untilCanceled']").isChecked(), false);
         assert.deepEqual(errors, []);
       });
       test(`${engine} ${lang} ${width}: rules can be disabled, reordered, added and removed`, async (t) => {

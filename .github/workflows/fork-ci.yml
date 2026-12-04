@@ -10,12 +10,19 @@ on:
         description: 'Exact source commit to check (empty uses this branch commit)'
         type: string
         default: ''
+      format_only:
+        description: 'Return a cloud gofmt patch and static guards without compiling'
+        type: boolean
+        default: false
       ui_only:
         description: 'Diagnose the update and Library pages without rerunning backend suites'
         type: boolean
         default: false
   workflow_call:
     inputs:
+      format_only:
+        type: boolean
+        default: false
       ui_only:
         type: boolean
         default: false
@@ -77,12 +84,15 @@ jobs:
           node --check internal/gui/assets/i18n.js
           node --check internal/gui/assets/passerrors.js
           node --check internal/gui/assets/retryrules.js
+          node --check internal/gui/assets/plugins/routing/client.js
+          node --check internal/gui/assets/plugins/routing/i18n.js
+          node --check internal/gui/tests/group-exclusive.test.cjs
           node --check internal/gui/assets/updatesource.js
           node --check internal/gui/tests/provider-pass-errors.test.cjs
-          node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs
+          node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs internal/gui/tests/i18n-en-no-cjk.test.cjs
 
   backend:
-    if: ${{ !inputs.ui_only }}
+    if: ${{ !inputs.ui_only && !inputs.format_only }}
     name: Backend (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
@@ -113,8 +123,12 @@ jobs:
         timeout-minutes: 35
         run: >-
           go test -p 2 -tags nogui -count=1 -timeout 30m
-          ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update
+          ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/tui ./internal/update
           -run '^(TestCustomRetry|TestPassErrors|TestPassesErrors|TestErrorsCLI|TestCoreScriptBudget|TestForkBuild)'
+      - name: Prove configurable routing and continuous retry guards fail without their behavior
+        if: runner.os == 'Linux'
+        timeout-minutes: 30
+        run: python3 .github/scripts/check-routing-rule-guards.py
       - name: Prove the SSE forwarding guard detects the original bug
         if: runner.os == 'Linux'
         timeout-minutes: 15
@@ -216,7 +230,7 @@ jobs:
         run: go vet -p 2 -tags nogui ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/update ./internal/davsync
 
   race:
-    if: ${{ !inputs.ui_only }}
+    if: ${{ !inputs.ui_only && !inputs.format_only }}
     name: Custom policy race checks
     runs-on: ubuntu-latest
     timeout-minutes: 60
@@ -237,10 +251,11 @@ jobs:
         timeout-minutes: 50
         run: >-
           go test -p 2 -race -tags nogui -count=1 -timeout 45m
-          ./internal/provider ./internal/gateway ./internal/gui ./internal/update
+          ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/tui ./internal/update
           -run '^(TestCustomRetry|TestPassErrors|TestForkBuild)'
 
   ui:
+    if: ${{ !inputs.format_only }}
     name: Pages (${{ matrix.browser }}, ${{ matrix.suite }})
     runs-on: ubuntu-latest
     timeout-minutes: 50
@@ -248,7 +263,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        suite: ${{ inputs.ui_only && fromJSON('["updates","upstream"]') || fromJSON('["policy","updates","upstream"]') }}
+        suite: ${{ inputs.ui_only && fromJSON('["updates","upstream"]') || fromJSON('["policy","routing","updates","upstream"]') }}
     env:
       NODE_PATH: ${{ github.workspace }}/.github/ui-preview/node_modules
       BROWSER: ${{ matrix.browser }}
@@ -285,6 +300,17 @@ jobs:
               internal/gui/tests/provider-pass-errors.test.cjs
               internal/gui/tests/provider-draft-picks.test.cjs
               internal/gui/tests/provider-detect-draft.test.cjs
+            ) ;;
+            routing) files=(
+              internal/gui/tests/group-exclusive.test.cjs
+              internal/gui/tests/group-compact.test.cjs
+              internal/gui/tests/group-context.test.cjs
+              internal/gui/tests/group-defaults.test.cjs
+              internal/gui/tests/group-editor-align.test.cjs
+              internal/gui/tests/group-editor-fits.test.cjs
+              internal/gui/tests/group-free-rule.test.cjs
+              internal/gui/tests/routing-rules-line.test.cjs
+              internal/gui/tests/menu-input-scroll.test.cjs
             ) ;;
             upstream) files=(internal/gui/tests/library-chosen-agents.test.cjs)
             if [[ "$UI_ONLY" != true ]]; then files+=(

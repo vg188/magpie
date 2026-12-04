@@ -47,7 +47,7 @@ function initialRetryPolicy() {
 }
 window.retryPolicyCheck = function(ed, d) {
   for (const check of retryChecks.get(d) || []) {
-    if (!check.box.isConnected) continue;
+    if (!check.box.isConnected || check.box.disabled) continue;
     if (check.ok()) {
       check.box.removeAttribute("aria-invalid");
       check.box.setCustomValidity("");
@@ -119,11 +119,26 @@ window.retryPolicyEditor = function(slot, d) {
     box.onchange = () => { owner[key] = box.checked; changed?.(box.checked); };
     return wrap;
   }
+  const syncBudgets = () => {
+    for (const box of slot.querySelectorAll("[data-retry-field]")) {
+      if (["maxRetries", "maxElapsedMs", "retries"].includes(box.dataset.retryField)) box.disabled = !!policy.untilCanceled;
+    }
+    for (const help of slot.querySelectorAll("[data-retry-mode]")) {
+      help.hidden = (help.dataset.retryMode === "until") !== !!policy.untilCanceled;
+    }
+  };
+  function modeHelp(label, mode) {
+    const help = el("p", "retry-help", t(label));
+    help.dataset.retryMode = mode;
+    return help;
+  }
+  const untilHint = modeHelp("Retry-count and time budgets are ignored. Client cancellation and deadlines still stop retries; streamed content is never replayed.", "until");
+  slot.append(flag("Retry until success or cancellation", policy, "untilCanceled", syncBudgets), untilHint);
   const limits = el("div", "retry-grid retry-limits");
   limits.append(number("Total retry limit", policy, "maxRetries", 0, 20), number("Time budget (ms)", policy, "maxElapsedMs", 1, 600000));
   const unmatched = retryPick("Unmatched errors", [{ v: "pass", name: "Pass through" }, { v: "magpie", name: "magpie handles" }], policy.unmatched, (v) => { policy.unmatched = v; });
   limits.append(wrap("Unmatched errors", unmatched));
-  slot.append(limits, el("p", "retry-help", t("The total limit applies across rules and keys. Once a custom retry runs, an unmatched error is forwarded without extra built-in retries.")));
+  slot.append(limits, modeHelp("The total limit applies across rules and keys. Once a custom retry runs, an unmatched error is forwarded without extra built-in retries.", "bounded"));
   const list = el("div", "retry-rule-list");
   slot.append(list);
   policy.rules.forEach((r, index) => {
@@ -183,10 +198,12 @@ window.retryPolicyEditor = function(slot, d) {
     const timing = el("div", "retry-grid");
     const maxDelay = number("Maximum delay (ms)", r, "maxDelayMs", 0, 300000);
     checks.push({ box: maxDelay.querySelector("input"), ok: () => r.maxDelayMs >= r.delayMs });
+    const initialDelay = number("Initial delay (ms)", r, "delayMs", 0, 300000);
+    checks.push({ box: initialDelay.querySelector("input"), ok: () => !policy.untilCanceled || !r.enabled || r.action !== "retry" || r.delayMs >= 100 });
     timing.append(number("Additional retry attempts", r, "retries", 0, 20), wrap("Interval strategy", retryPick("Interval strategy", retryBackoffs, r.backoff, (v) => { r.backoff = v; })),
-      number("Initial delay (ms)", r, "delayMs", 0, 300000), maxDelay, number("Exponential multiplier", r, "multiplier", 1, 10, false), number("Random jitter (%)", r, "jitter", 0, 100, false, 100));
+      initialDelay, maxDelay, number("Exponential multiplier", r, "multiplier", 1, 10, false), number("Random jitter (%)", r, "jitter", 0, 100, false, 100));
     parameters.append(el("h4", "", t("Retry parameters")), timing, el("p", "retry-help", t("Fixed: same delay. Linear: 1×, 2×, 3×. Exponential: multiplier^n. Delays are capped.")), flag("Respect Retry-After", r, "retryAfter"),
-      el("p", "retry-help", t("Retry attempts exclude the initial request. If Retry-After exceeds the maximum delay or time budget, use the exhausted action.")),
+      modeHelp("Retry attempts exclude the initial request. If Retry-After exceeds the maximum delay or time budget, use the exhausted action.", "bounded"),
       wrap("When retries are exhausted", retryPick("When retries are exhausted", retryActions.filter((a) => a.v !== "retry"), r.exhausted, (v) => { r.exhausted = v; })));
     body.append(parameters);
     const forwarded = el("div", "retry-forward");
@@ -226,5 +243,7 @@ window.retryPolicyEditor = function(slot, d) {
     last.open = true;
     last.querySelector("input[data-retry-field='name']").focus();
   };
-  slot.append(add, el("p", "retry-help", t("Only errors before response content reaches the agent can be retried. Repeating a request may incur additional provider charges.")));
+  slot.append(add, el("p", "retry-help", t("Only errors before response content reaches the agent can be retried. Repeating a request may incur additional provider charges.")),
+    modeHelp("When retrying until cancellation, use at least 100ms initial delay. Retry-After may extend the wait beyond the backoff cap.", "until"));
+  syncBudgets();
 };

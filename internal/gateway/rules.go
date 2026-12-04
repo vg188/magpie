@@ -34,6 +34,7 @@ type RuleHit struct {
 	// More: the members the rule names after Use (provider.Rule.More), in
 	// order: they go next, before Then
 	More []string `json:"more,omitempty"`
+	Only bool `json:"only,omitempty"` // Uses are the complete candidate list
 	When []string `json:"when,omitempty"`
 	Held bool     `json:"held,omitempty"` // decided when the turn began
 	// Waits: the turn began before magpie saw it (or its rule was changed
@@ -346,7 +347,11 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 		if hit != nil && hit.Use != "" && hit.N >= 1 {
 			hit.Then = provider.ThenUses(g.Rules, q, hit.N, hit.uses())
 			if hit.N <= len(g.Rules) {
-				hit.UseEffort = g.Rules[hit.N-1].UseEffort // and how hard it asks it to think
+				r := g.Rules[hit.N-1]
+				hit.UseEffort, hit.Only = r.UseEffort, r.Only
+				if hit.Only {
+					hit.Then = nil
+				}
 			}
 		}
 	}()
@@ -367,7 +372,7 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 			// of the models the rule names, those that take it, in order
 			var fit []string
 			for _, u := range r.Uses() {
-				if c := ctx[u]; c > 0 && c < q.Tokens {
+				if c := ctx[u]; !r.Only && c > 0 && c < q.Tokens {
 					hit.Small = append(hit.Small, u)
 					continue
 				}
@@ -647,6 +652,9 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 // rule did, the least any member takes. It moves only to a model known to
 // take more.
 func outgrown(g provider.Group, ctx map[string]int, held *RuleHit, q provider.RuleRequest) (*RuleHit, bool) {
+	if ruleIsExclusive(g, held.N) {
+		return nil, false
+	}
 	limit := 0
 	if held.Use != "" {
 		limit = ctx[held.Use]
@@ -675,7 +683,7 @@ func outgrown(g provider.Group, ctx map[string]int, held *RuleHit, q provider.Ru
 // task matches to the one a hard task does (the smart group's ladder,
 // provider.IntentEasy and IntentHard), to another member; -1 for none.
 func stepRule(g provider.Group, tr turnRule, q provider.RuleRequest) int {
-	if tr.use == "" || tr.n < 1 || tr.n > len(g.Rules) || g.Rules[tr.n-1].Use != tr.use || g.Affinity == provider.AffinityStrict {
+	if tr.use == "" || tr.n < 1 || tr.n > len(g.Rules) || g.Rules[tr.n-1].Use != tr.use || g.Affinity == provider.AffinityStrict || ruleIsExclusive(g, tr.n) {
 		return -1
 	}
 	was := q
@@ -725,7 +733,7 @@ func stepUp(g provider.Group, ctx map[string]int, tr turnRule, held *RuleHit, q 
 // to another member; -1 for none. A strict group keeps the conversation
 // where it is.
 func downRule(g provider.Group, tr turnRule, q provider.RuleRequest) int {
-	if tr.use == "" || tr.n < 1 || tr.n > len(g.Rules) || g.Rules[tr.n-1].Use != tr.use || g.Affinity == provider.AffinityStrict {
+	if tr.use == "" || tr.n < 1 || tr.n > len(g.Rules) || g.Rules[tr.n-1].Use != tr.use || g.Affinity == provider.AffinityStrict || ruleIsExclusive(g, tr.n) {
 		return -1
 	}
 	was := q
@@ -752,7 +760,7 @@ func downRule(g provider.Group, tr turnRule, q provider.RuleRequest) int {
 // and Switchyard's stage router leans down on files changed cleanly. With
 // no price for either member nothing is known to be saved, and it stays.
 func stepDown(g provider.Group, ctx map[string]int, tr turnRule, held *RuleHit, q provider.RuleRequest, steps *turnSteps, i int, cost *RuleCost) (*RuleHit, bool) {
-	if steps == nil || cost == nil || i < 0 || i >= len(g.Rules) || !held.Held || held.N != tr.n || held.Use != tr.use {
+	if steps == nil || cost == nil || i < 0 || i >= len(g.Rules) || !held.Held || held.N != tr.n || held.Use != tr.use || ruleIsExclusive(g, held.N) {
 		return nil, false
 	}
 	if c := ctx[g.Rules[i].Use]; c > 0 && c < q.Tokens {
@@ -1022,7 +1030,7 @@ func cacheWarm(tr turnRule, tokens int, now time.Time) bool {
 // conversation now. Stays "within a turn" or "never" is the user saying a
 // turn starts afresh: it moves then, as before.
 func keepsMember(g provider.Group, ms []provider.Member, tr turnRule, q provider.RuleRequest, hit *RuleHit, now time.Time, tokens int, shape turnShape) (bool, *RuleCost) {
-	if hit.Use == "" || tr.use == "" || hit.Use == tr.use || tr.n < 1 || tr.n > len(g.Rules) || g.Rules[tr.n-1].Use != tr.use {
+	if hit.Use == "" || tr.use == "" || hit.Use == tr.use || tr.n < 1 || tr.n > len(g.Rules) || g.Rules[tr.n-1].Use != tr.use || ruleIsExclusive(g, hit.N) {
 		return false, nil
 	}
 	if g.Affinity == provider.AffinityTurn || g.Affinity == provider.AffinityOff {
@@ -1065,7 +1073,7 @@ const compactOut = 4000
 // costs no more than the rule's member writing all of it to its own.
 // Unpriced, the rule decides, as it did before prices were looked at.
 func compactStays(g provider.Group, ms []provider.Member, ctx map[string]int, tr turnRule, hit *RuleHit, tokens int, now time.Time) (bool, *RuleCost) {
-	if hit.Use == "" || tr.use == "" || hit.Use == tr.use || tr.n < 1 || tr.n > len(g.Rules) || g.Rules[tr.n-1].Use != tr.use {
+	if hit.Use == "" || tr.use == "" || hit.Use == tr.use || tr.n < 1 || tr.n > len(g.Rules) || g.Rules[tr.n-1].Use != tr.use || ruleIsExclusive(g, hit.N) {
 		return false, nil
 	}
 	if g.Affinity == provider.AffinityTurn || g.Affinity == provider.AffinityOff {
@@ -1216,7 +1224,7 @@ func keepsEffort(tr turnRule, pick string, tokens int, now time.Time) bool {
 func (s *Server) nestedRules(at string, req *Request, agent string, ask classifier, ms []provider.Member, cands []candidate, pl planned, aff *Affinity, picked string) ([]NestedRule, []string, []candidate, planned) {
 	var out []NestedRule
 	var keys []string
-	for depth := 0; ; depth++ { // as deep as the one going first is
+	for depth := 0; len(cands) > 0; depth++ { // as deep as the one going first is
 		i := slices.IndexFunc(ms, func(m provider.Member) bool { return ofMember(cands[0], m) })
 		if i < 0 || len(ms[i].Via) <= depth {
 			break
@@ -1442,6 +1450,12 @@ func ruleFirst(ms []provider.Member, cs []candidate, pl planned, own int, home m
 // isn't held there: the turn goes back to the rule's member once one of it
 // is ready again, its rest over.
 func ruleOver(hit *RuleHit, ms []provider.Member, cs []candidate, pl planned, aff *Affinity, via []string) (out []candidate, plan planned) {
+	if hit != nil && hit.Only {
+		cs, pl = onlyRuleCandidates(hit, ms, cs, pl)
+		if len(cs) == 0 {
+			return cs, pl
+		}
+	}
 	defer func() { homeCands(out, ruleMembers(hit, ms), plan.order, via) }()
 	if hit.UseEffort != "" {
 		hit.members = ruleMembers(hit, ms)
@@ -1560,6 +1574,9 @@ func homeCands(cs []candidate, ms []provider.Member, order []Weighed, via []stri
 // whether the one it names first leads, and who does when it doesn't; it
 // reports whether any of them was ready.
 func applyRule(hit *RuleHit, ms []provider.Member, cs []candidate, pl planned) ([]candidate, planned, bool) {
+	if hit.Only {
+		cs, pl = onlyRuleCandidates(hit, ms, cs, pl)
+	}
 	ordered := ruleOrder(hit, ms)
 	own := len(ruleMembers(hit, ms))
 	lead := -1

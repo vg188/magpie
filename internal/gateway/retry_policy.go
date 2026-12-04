@@ -74,9 +74,9 @@ func (s *customRetryState) decide(p provider.Provider, status int, header http.H
 	if r.Action != "retry" {
 		return d
 	}
-	wait, respects := customRetryDelay(r, s.rules[i], header, now)
-	if !respects || s.total >= p.RetryPolicy.MaxRetries || s.attempts-1 >= p.RetryPolicy.MaxRetries || s.rules[i] >= r.Retries ||
-		now.Add(wait).Sub(s.started) >= time.Duration(p.RetryPolicy.MaxElapsedMS)*time.Millisecond {
+	wait, respects := customRetryDelayFor(r, s.rules[i], header, now, p.RetryPolicy.UntilCanceled)
+	if !respects || !p.RetryPolicy.UntilCanceled && (s.total >= p.RetryPolicy.MaxRetries || s.attempts-1 >= p.RetryPolicy.MaxRetries || s.rules[i] >= r.Retries ||
+		now.Add(wait).Sub(s.started) >= time.Duration(p.RetryPolicy.MaxElapsedMS)*time.Millisecond) {
 		d.action = r.Exhausted
 		return d
 	}
@@ -87,14 +87,21 @@ func (s *customRetryState) decide(p provider.Provider, status int, header http.H
 }
 
 func customRetryDelay(r provider.RetryRule, n int, header http.Header, now time.Time) (time.Duration, bool) {
+	return customRetryDelayFor(r, n, header, now, false)
+}
+
+func customRetryDelayFor(r provider.RetryRule, n int, header http.Header, now time.Time, untilCanceled bool) (time.Duration, bool) {
 	wait := r.Delay(n)
 	if r.Jitter > 0 && wait > 0 {
 		wait = time.Duration(float64(wait) * (1 + (rand.Float64()*2-1)*r.Jitter))
 		wait = min(wait, time.Duration(r.MaxDelayMS)*time.Millisecond)
 	}
+	if untilCanceled {
+		wait = max(wait, 100*time.Millisecond)
+	}
 	if r.RetryAfter {
 		if after := retryAfter(header, now); after > 0 {
-			if after > time.Duration(r.MaxDelayMS)*time.Millisecond {
+			if !untilCanceled && after > time.Duration(r.MaxDelayMS)*time.Millisecond {
 				// Never retry sooner than the vendor asked, or wait longer
 				// than the user allowed: use the exhausted action instead.
 				return 0, false
@@ -200,4 +207,17 @@ func customErrorTo(w http.ResponseWriter, kept *keptAlive, from provider.Protoco
 		writeErrorAs(w, from, status, typ, msg, code, nil)
 	}
 	return status, nameOnce(p, msg), typ
+}
+
+// Keep unbounded retries from growing the in-memory routing story without
+// bound. Billing records are written separately; no usage rows are dropped.
+const customRetryTraceLimit = 128
+
+func appendCustomRetryTry(r *Route, attempt Try, untilCanceled bool) {
+	if untilCanceled && len(r.Tries) >= customRetryTraceLimit {
+		copy(r.Tries[1:], r.Tries[2:])
+		r.Tries = r.Tries[:len(r.Tries)-1]
+		r.RetryTriesOmitted++
+	}
+	r.Tries = append(r.Tries, attempt)
 }

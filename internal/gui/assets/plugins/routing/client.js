@@ -1456,6 +1456,13 @@ function routingPage(part) {
     const when = (x.when || []).map(condText).join(", ");
     // the folder the agent said it works in, when a rule asks for one
     const dir = x.folder ? " " + t("The agent works in {folder}.", { folder: x.folder }) : "";
+    if (x.only && x.use) {
+      if (!lead) return null;
+      const members = [r.rule.use, ...(x.more || [])].map((id) => useName(r, id)).join(", ");
+      return t(x.compact
+        ? "The compaction rule restricts this summary to {members}; other group members are never used as fallbacks. Later turns keep their own rules."
+        : "Rule {n} ({when}) restricts turn {turn} to {members}; other group members are never used as fallbacks.", { n: x.n, when, turn: x.turn, members }) + dir;
+    }
     if (x.use && !x.unready) {
       // the rule's first had none to take it, and its next went first
       const first = x.use;
@@ -4129,6 +4136,7 @@ function routingPage(part) {
     const as = asides(r);
     as.forEach((a, i) => items.push([a, "aside", undefined, as.about[i]]));
     r.tries.forEach((tr, i) => {
+      if (i === 1 && r.retryTriesOmitted > 0) items.push([t("Earlier retry attempts omitted: {n}. The first and most recent attempts are kept.", { n: r.retryTriesOmitted }), "aside"]);
       items.push([tryWhy(r, i), tr.done ? (tryOk(tr) ? "ok" : "bad") : "wait", undefined, tried(r, tr)]);
       // the id it went out under, when another than its model's: the
       // variant a plugin picked for the effort (Antigravity's …-high), a
@@ -11062,13 +11070,14 @@ function routingPage(part) {
           need.textContent = need.hidden ? "" : t(r.pause ? "A pause needs hours, days, agents or folders. Add one with its +, or remove the rule from its ⋯ menu" : "This rule has no condition. Add one with its +, or remove the rule from its ⋯ menu");
           const bits = [], uses = rUses(r);
           if (r.pause) bits.push(t("left out of the group then: not tried, not a fallback"));
+          if (r.only && !r.pause) bits.push(t("Only the listed members are tried; failures never open other group members."));
           // each model the rule names, by name when it names more than one
           for (const u of r.pause ? [] : uses) {
             const m = infoOf(u), of = (s) => bits.push(uses.length > 1 ? `${memberName(u)}: ${s}` : s);
             if (r.images && m && m.ready && !m.images) of(t("it doesn't take images"));
             if (r.tokens && m?.context && m.context < r.tokens) of(t("it takes {n} tokens", { n: m.context.toLocaleString(intlLang()) }));
             // a summary longer than it takes goes by the rule's next, the next rule, or the group
-            if (r.compact && m?.context && d.members.some((id) => (infoOf(id)?.context || 0) > m.context)) of(t("longer conversations skip it: it takes {n} tokens", { n: m.context.toLocaleString(intlLang()) }));
+            if (r.compact && !r.only && m?.context && d.members.some((id) => (infoOf(id)?.context || 0) > m.context)) of(t("longer conversations skip it: it takes {n} tokens", { n: m.context.toLocaleString(intlLang()) }));
           }
           const from = clockOf(r.time?.from), to = clockOf(r.time?.to);
           if (from && to && to < from) bits.push(t("runs past midnight, into the next day"));
@@ -11086,7 +11095,7 @@ function routingPage(part) {
           // it pauses the rule's first model alone
           if (r.pause) {
             delete r.more;
-            Object.assign(r, { tokens: 0, images: false, effort: "", intent: "", compact: false, useEffort: "" });
+            Object.assign(r, { tokens: 0, images: false, effort: "", intent: "", compact: false, useEffort: "", only: false });
             r.where = (r.where || []).filter((c) => c.field === "agent");
             for (const [k, , p] of COND_KINDS) if (!p) openedOf(r).delete(k);
           }
@@ -11101,6 +11110,7 @@ function routingPage(part) {
           then.append(act);
         }
         then.append(ub);
+        if (r.only && !r.pause) then.append(el("span", "tag rt-only", t("Only these members")));
         // the reasoning the rule asks its model for (#2633): an intent
         // picks the model and its effort as a pair. Unset, the model is
         // asked as the agent asked, and nothing is drawn; it is set from
@@ -11132,7 +11142,10 @@ function routingPage(part) {
           openRowMenu(more, [
             { name: "Move up", icon: MOVE_UP, off: i === 0, run: () => move(i - 1) },
             { name: "Move down", icon: MOVE_DOWN, off: i === d.rules.length - 1, run: () => move(i + 1) },
-            ...(r.pause ? [] : [{ name: r.useEffort ? "Change its reasoning" : "Set its reasoning", icon: RULE_EFFORT, sep: true, run: (ev) => pickEffort(more, ev) }]),
+            ...(r.pause ? [] : [
+              { name: r.only ? "Allow other members as fallbacks" : "Only these members", icon: RULE_SEND, sep: true, run: () => { r.only = !r.only; drawRules(); } },
+              { name: r.useEffort ? "Change its reasoning" : "Set its reasoning", icon: RULE_EFFORT, sep: true, run: (ev) => pickEffort(more, ev) },
+            ]),
             r.pause
               ? { name: "Send to the model instead", icon: RULE_SEND, sep: true, run: () => setAct("send") }
               : { name: "Pause the model instead", icon: RULE_PAUSE, sep: true, run: () => setAct("pause") },

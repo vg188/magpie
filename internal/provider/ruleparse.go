@@ -139,6 +139,15 @@ func ParseRule(g Group, words []string) (r Rule, at int, classifier string, err 
 				return r, 0, "", err
 			}
 			r.Tokens = n
+		case "only":
+			switch strings.ToLower(v) {
+			case "", "yes", "true", "on", "1":
+				r.Only = true
+			case "no", "false", "off", "0":
+				r.Only = false
+			default:
+				return r, 0, "", fmt.Errorf("only takes no value (or yes/no), not %q", v)
+			}
 		case "images", "image":
 			switch strings.ToLower(v) {
 			case "", "yes", "true", "on", "1":

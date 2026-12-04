@@ -42,6 +42,7 @@ func trf(format string, args ...any) string {
 var words = map[string]map[string]string{"zh": zh}
 
 var zh = map[string]string{
+	"only these members": "只尝试这些成员",
 	"card actions":                    "卡片操作",
 	"an action a plugin's card names": "插件卡片上的操作",
 	"y and ↵ to go on":                "输入 y 并按 ↵ 继续",

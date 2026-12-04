@@ -17,6 +17,9 @@ type RetryPolicy struct {
 	MaxRetries   int         `json:"maxRetries"`
 	MaxElapsedMS int         `json:"maxElapsedMs"`
 	Rules        []RetryRule `json:"rules"`
+	// UntilCanceled ignores retry-count and elapsed budgets for retry rules.
+	// Client cancellation/deadlines and the no-replay boundary still apply.
+	UntilCanceled bool `json:"untilCanceled,omitempty"`
 }
 
 // RetryRule matches statuses and vendor codes with OR within each list, and
@@ -120,6 +123,9 @@ func (p *RetryPolicy) Validate() error {
 		return fmt.Errorf("retry policy: at most 32 rules")
 	}
 	for i, r := range p.Rules {
+		if p.UntilCanceled && r.Enabled && r.Action == "retry" && r.DelayMS < 100 {
+			return fmt.Errorf("retry rule %d: retrying until cancellation needs a delay of at least 100ms", i+1)
+		}
 		if err := r.validate(); err != nil {
 			return fmt.Errorf("retry rule %d (%s): %w", i+1, r.Name, err)
 		}

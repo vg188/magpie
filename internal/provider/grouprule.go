@@ -53,6 +53,9 @@ type Rule struct {
 	// rule's requests to it, and has the others behind it as group members.
 	// A pause names one model and has none.
 	More []string `json:"more,omitempty"`
+	// Only makes Uses the complete candidate list, not just a preference.
+	// A failed or unavailable member never opens the rest of the group.
+	Only bool `json:"only,omitempty"`
 	// UseEffort: the reasoning the member is asked for on the requests the
 	// rule sends it (one of Efforts), in place of what the agent asked —
 	// an intent picks the model and its effort as a pair (#2633). Like a
@@ -506,6 +509,8 @@ func cleanRules(rules []Rule, members []string) ([]Rule, error) {
 		case slices.ContainsFunc(r.Uses(), func(u string) bool { return !slices.Contains(members, u) }):
 			u := r.Uses()[slices.IndexFunc(r.Uses(), func(u string) bool { return !slices.Contains(members, u) })]
 			return nil, fmt.Errorf("rule %d: %s is not in the group", n, u)
+		case r.Pause && r.Only:
+			return nil, fmt.Errorf("rule %d: a pause selects no candidates, so it cannot be exclusive", n)
 		case r.Pause && len(r.More) > 0:
 			return nil, fmt.Errorf("rule %d: a pause names one model: give each its own rule", n)
 		case r.Tokens < 0:

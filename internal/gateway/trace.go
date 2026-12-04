@@ -130,6 +130,9 @@ type Route struct {
 	Order    []Weighed    `json:"order"`              // who was to try it, first first
 	Left     []Weighed    `json:"left,omitempty"`
 	Tries    []Try        `json:"tries"`
+	// RetryTriesOmitted counts old tries trimmed only in unbounded custom
+	// retries; the first and latest tries and the usage ledger remain.
+	RetryTriesOmitted int `json:"retryTriesOmitted,omitempty"`
 	// Masked: what masking swapped in the request before it went, nil
 	// for nothing (noteMasked)
 	Masked *Masked `json:"masked,omitempty"`

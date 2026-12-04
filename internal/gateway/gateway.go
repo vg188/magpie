@@ -3539,6 +3539,11 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	if ruleReq != nil && g.Ruled() {
 		hit = ruleFor(ruleAt, g, ms, ruleReq, agent, ask, "")
 	}
+	if hit != nil && hit.Only {
+		// Select before availability, affinity, protocol and context guards:
+		// none of them may substitute a member outside this rule.
+		ms = ruleMembers(hit, ms)
+	}
 	// Some clients send images even when the selected model is known to
 	// accept text only. Reject a new image and omit images from history.
 	var imageInput *bool
@@ -3946,6 +3951,22 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			picked = hit.Pick
 		}
 		nested, nestedAt, cands, pl = s.nestedRules(ruleAt, ruleReq, agent, ask, ruled, cands, pl, aff, picked)
+	}
+	if len(cands) == 0 {
+		call.Status, call.Error = http.StatusServiceUnavailable, "none of the exclusive rule's members is available"
+		writeError(w, from, call.Status, call.Error)
+		turnedAway()
+		return
+	}
+	ruleOnly := hit != nil && hit.Only
+	for _, n := range nested {
+		if n.Rule != nil && n.Rule.Only {
+			ms = ruleMembers(n.Rule, ms)
+			ruleOnly = true
+		}
+	}
+	if ruleOnly {
+		strictLeft = candidatesInMembers(strictLeft, ms)
 	}
 	// the effort a group's decision model picked for the turn: the
 	// outermost group's that did
@@ -4984,7 +5005,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		window := windowOf(c.p, c.model) // as the route's end reads it
 		s.trace.update(tr, func(t *Route) {
 			t.imageProvider = c.p.ID
-			t.Tries = append(t.Tries, Try{ID: c.rest, Model: c.model, Effort: sent, Picked: picked, Fixed: fixed, RuleEffort: ruled, MappedFrom: mappedFrom, Fast: fast, Start: began})
+			appendCustomRetryTry(t, Try{ID: c.rest, Model: c.model, Effort: sent, Picked: picked, Fixed: fixed, RuleEffort: ruled, MappedFrom: mappedFrom, Fast: fast, Start: began}, custom && c.p.RetryPolicy != nil && c.p.RetryPolicy.UntilCanceled)
 			t.window = window
 			if t.Prompt != nil && !t.Done {
 				t.Prompt = livePrompt(t.Prompt, window)
@@ -5432,8 +5453,15 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			}
 			break
 		}
-		if custom && !hw.passing && !hw.ended && (hw.code() >= 400 || hw.slow) {
+		if custom && !hw.passing && !hw.ended && (hw.code() >= 400 || hw.slow || call.Error != "" && r.Context().Err() == nil) {
 			status, raw := hw.code(), customErrorBody(hw)
+			if status < 400 && call.Error != "" {
+				// Transport failures can follow HTTP 200 without releasing
+				// content. Match them as gateway failures, not successes.
+				status = http.StatusBadGateway
+				hw.failure, hw.failMsg = status, call.Error
+				raw, _ = json.Marshal(map[string]any{"error": map[string]string{"message": call.Error}})
+			}
 			if hw.slow {
 				status = http.StatusGatewayTimeout
 				raw, _ = json.Marshal(map[string]any{"error": map[string]string{"message": fmt.Sprintf("no first token in %ds", firstToken)}})
@@ -5470,7 +5498,9 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				watched.attempt(call, try, c.p.ID, sent, hw, capture)
 				s.trace.update(tr, func(t *Route) { t.Tries[len(t.Tries)-1] = try })
 				if d.action == "retry" {
-					skipped = append(skipped, c.label()+": "+call.Error)
+					if !c.p.RetryPolicy.UntilCanceled || len(skipped) < customRetryTraceLimit {
+						skipped = append(skipped, c.label()+": "+call.Error)
+					}
 					if pauseAlive(r.Context(), w, kept, streams, start, d.wait, readdressedOf([]candidate{c})) {
 						i--
 						continue
@@ -6685,7 +6715,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				// 400 INVALID_ARGUMENT after its thinking (zRain on
 				// Discord, sse_bare.go) fails the same on every account,
 				// and nobody rests, as for that 400 sent before the 200
-			} else if lateRests(call.Error) {
+			} else if !custom && lateRests(call.Error) {
 				rest := s.restAfter(c, call.Status, hw.header, []byte(call.Error))
 				try.Fail, try.Rest = rest.Why, &rest
 			}

@@ -2,6 +2,12 @@
 // kernel adds them to i18n.js's (magpie.strings).
 magpie.strings({
   zh: {
+    "The compaction rule restricts this summary to {members}; other group members are never used as fallbacks. Later turns keep their own rules.": "压缩规则将本次总结限定在 {members}；组内其他成员不会作为备用。后续对话仍按各自的规则路由。",
+    "Rule {n} ({when}) restricts turn {turn} to {members}; other group members are never used as fallbacks.": "规则 {n}（{when}）将第 {turn} 轮限定在 {members}；组内其他成员不会作为备用。",
+    "Only these members": "只尝试这些成员",
+    "Allow other members as fallbacks": "允许其他成员作为备用",
+    "Only the listed members are tried; failures never open other group members.": "只尝试本规则指定的成员；失败或不可用时不会改选其他成员。",
+    "Earlier retry attempts omitted: {n}. The first and most recent attempts are kept.": "已省略较早的 {n} 次重试记录，保留首次和最近的尝试。",
     "Your agent": "你的 Agent",
     "Any other turn": "其他轮次",
     "Rule {n}": "规则 {n}",
@@ -877,6 +883,12 @@ magpie.strings({
     "Bound to some keys, the group is theirs alone: any other gateway key neither sees it in its model list nor can use it. A request from this computer without a key still can.": "绑定到某些密钥后，这个组只归它们用：其他网关密钥既不会在模型列表里看到它，也用不了它。本机不带密钥的请求仍然可以用。",
   },
   "zh-TW": {
+    "The compaction rule restricts this summary to {members}; other group members are never used as fallbacks. Later turns keep their own rules.": "壓縮規則將本次摘要限定在 {members}；群組內其他成員不會作為備援。後續對話仍按各自的規則路由。",
+    "Rule {n} ({when}) restricts turn {turn} to {members}; other group members are never used as fallbacks.": "規則 {n}（{when}）將第 {turn} 輪限定在 {members}；群組內其他成員不會作為備援。",
+    "Only these members": "只嘗試這些成員",
+    "Allow other members as fallbacks": "允許其他成員作為備用",
+    "Only the listed members are tried; failures never open other group members.": "只嘗試本規則指定的成員；失敗或無法使用時不會改選其他成員。",
+    "Earlier retry attempts omitted: {n}. The first and most recent attempts are kept.": "已省略較早的 {n} 次重試記錄，保留首次和最近的嘗試。",
     "Your agent": "你的 Agent",
     "Any other turn": "其他輪次",
     "Rule {n}": "規則 {n}",
@@ -1752,6 +1764,12 @@ magpie.strings({
     "Bound to some keys, the group is theirs alone: any other gateway key neither sees it in its model list nor can use it. A request from this computer without a key still can.": "綁定到某些金鑰後，這個組只歸它們用：其他閘道金鑰既不會在模型列表裡看到它，也用不了它。本機不帶金鑰的請求仍然可以用。",
   },
   ja: {
+    "The compaction rule restricts this summary to {members}; other group members are never used as fallbacks. Later turns keep their own rules.": "圧縮ルールはこの要約を {members} に限定し、他のメンバーには切り替えません。以降のターンはそれぞれのルールに従います。",
+    "Rule {n} ({when}) restricts turn {turn} to {members}; other group members are never used as fallbacks.": "ルール {n}（{when}）はターン {turn} を {members} に限定し、他のメンバーには切り替えません。",
+    "Only these members": "これらのメンバーのみ試行",
+    "Allow other members as fallbacks": "他のメンバーへの切り替えを許可",
+    "Only the listed members are tried; failures never open other group members.": "このルールで指定したメンバーのみ試行します。失敗や利用不可でも他のメンバーには切り替えません。",
+    "Earlier retry attempts omitted: {n}. The first and most recent attempts are kept.": "以前の再試行 {n} 件を省略しています。最初と直近の試行は保持されます。",
     "Your agent": "エージェント",
     "Any other turn": "その他のターン",
     "Rule {n}": "ルール {n}",
@@ -2627,6 +2645,12 @@ magpie.strings({
     "Bound to some keys, the group is theirs alone: any other gateway key neither sees it in its model list nor can use it. A request from this computer without a key still can.": "キーを紐づけると、このグループはそのキー専用になります。ほかのゲートウェイキーではモデル一覧に表示されず、使うこともできません。このコンピューターからキーなしで送るリクエストは引き続き使えます。",
   },
   de: {
+    "The compaction rule restricts this summary to {members}; other group members are never used as fallbacks. Later turns keep their own rules.": "Die Komprimierungsregel beschränkt diese Zusammenfassung auf {members}; andere Gruppenmitglieder dienen nie als Ersatz. Spätere Turns folgen ihren eigenen Regeln.",
+    "Rule {n} ({when}) restricts turn {turn} to {members}; other group members are never used as fallbacks.": "Regel {n} ({when}) beschränkt Turn {turn} auf {members}; andere Gruppenmitglieder dienen nie als Ersatz.",
+    "Only these members": "Nur diese Mitglieder versuchen",
+    "Allow other members as fallbacks": "Andere Mitglieder als Ersatz zulassen",
+    "Only the listed members are tried; failures never open other group members.": "Nur die hier angegebenen Mitglieder werden versucht. Bei Fehlern oder Nichtverfügbarkeit werden keine anderen gewählt.",
+    "Earlier retry attempts omitted: {n}. The first and most recent attempts are kept.": "{n} frühere Wiederholungen wurden ausgelassen. Der erste und die jüngsten Versuche bleiben erhalten.",
     "Your agent": "Dein Agent",
     "Any other turn": "Jeder andere Turn",
     "Rule {n}": "Regel {n}",

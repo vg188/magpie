@@ -757,6 +757,9 @@ func (m model) viewGroup() string {
 		if r.UseEffort != "" {
 			use += sMuted.Render(" "+tr("at")+" ") + sText.Render(r.UseEffort)
 		}
+		if r.Only {
+			use += sMuted.Render(" (" + tr("only these members") + ")")
+		}
 		b.WriteString(pad + marker + sFaint.Render(fmt.Sprintf("%d  ", i+1)) + sMuted.Render(strings.Join(r.Conditions(), " · ")+arrow) + use + "\n")
 	}
 	if slices.ContainsFunc(g.Rules, func(r provider.Rule) bool { return r.Intent != "" }) {

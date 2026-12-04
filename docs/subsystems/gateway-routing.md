@@ -2,14 +2,22 @@
 
 ## Custom provider error policies (vg188 fork)
 
-API-key providers can opt into ordered custom error rules before any response content is released. The request loop owns the policy budget and suppresses lower-level automatic error retries; legacy `passErrors` is unchanged. Configuration, bounds, unmatched/exhausted behavior and protocol forwarding are specified in [custom retry policies](../custom-retry-policy.md). The implementation is [`retry_policy.go`](../../internal/gateway/retry_policy.go), with the provider schema and matcher in [`provider/retry_policy.go`](../../internal/provider/retry_policy.go).
+API-key providers can opt into ordered custom error rules before any response content is released. The request loop owns the policy budget and suppresses lower-level automatic error retries; legacy `passErrors` is unchanged. Opt-in `untilCanceled` retries ignore count and elapsed budgets but still obey client cancellation/deadlines and never replay released content. Custom policies do not automatically rest a candidate after a late stream failure, including an HTTP 200 whose connection breaks; client retries are routed afresh. Configuration, bounds, unmatched/exhausted behavior and protocol forwarding are specified in [custom retry policies](../custom-retry-policy.md). The implementation is [`retry_policy.go`](../../internal/gateway/retry_policy.go), with the provider schema and matcher in [`provider/retry_policy.go`](../../internal/provider/retry_policy.go).
+
+## Exclusive routing rules (vg188 fork)
+
+A rule's optional `only` makes its `use` and `more` the complete candidate list, rather than an ordering preference. The top-level rule narrows members before candidate availability, access, protocol, affinity and context checks; a chosen member that is unavailable does not open another rule or another group member. A compaction rule with `only` is not skipped in favor of a larger, unrelated model: existing context guards apply within its chosen list. Nested exclusive rules also narrow the final candidate list, including held/unlisted alternatives and Strict affinity's refusal fallbacks. A member that is itself a group still makes its own internal choice. Cache-cost substitutions, automatic within-turn steps and context-growth substitutions cannot replace a matched exclusive rule; a new turn may match a different user-defined rule.
+
+Ordinary routing rules retain their existing fallback behavior. `only` is off by default, cannot accompany a pause, is preserved through the group editor, is disclosed in CLI/TUI rule lists and is accepted by `provider.ParseRule` / `magpie group rule add … only`. A strict GPT/compactor setup uses a first exclusive compaction rule and a second exclusive `tokens >= 0` rule for GPT. The resulting allow-list also governs the client's next request after a released stream fails. See [configuration and limitations](../custom-retry-policy.md).
+
+Implementation: [`Rule.Only`](../../internal/provider/grouprule.go), [`ruleFor`, `ruleOver` and `nestedRules`](../../internal/gateway/rules.go), [`onlyRuleCandidates`](../../internal/gateway/rule_only.go) and the [request loop](../../internal/gateway/gateway.go). The cloud-only regressions are [`exclusive_retry_test.go`](../../internal/gateway/exclusive_retry_test.go) and [the editor tests](../../internal/gui/tests/group-exclusive.test.cjs); [cloud fault injections](../../.github/scripts/check-routing-rule-guards.py) require a behavioral failure when each guard is removed. They cover exhausted fallback actions, unavailable compactors, nested groups, HTTP 200 disconnects, cancellation and compatibility with legacy rules.
 
 The gateway is magpie's local LLM endpoint (`127.0.0.1:3425` by default). It
 serves Chat Completions, Responses, Anthropic Messages and Gemini. It finds
 the provider, key or account and model for each request. When the upstream
 doesn't speak the agent's API, the gateway translates. When an upstream
 fails before any of the reply is sent, the gateway moves to the next
-candidate.
+candidate permitted by the applicable rule.
 
 This page covers how a request is routed. Plugins that change requests and
 replies are in [Gateway middleware](gateway-middleware.md). Subscriptions

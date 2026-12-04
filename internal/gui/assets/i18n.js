@@ -4,6 +4,9 @@
 // works. {name} slots are filled by t(str, vars).
 const I18N = {
   zh: {
+    "Retry until success or cancellation": "持续重试直到成功或取消",
+    "Retry-count and time budgets are ignored. Client cancellation and deadlines still stop retries; streamed content is never replayed.": "不受重试次数和时间预算限制。客户端取消或超时仍会停止重试；已输出的流式内容不会重放。",
+    "When retrying until cancellation, use at least 100ms initial delay. Retry-After may extend the wait beyond the backoff cap.": "持续重试的初始间隔至少为 100 毫秒。供应商的 Retry-After 可使等待超过退避间隔上限。",
     "Updates come from {repository}, branch {branch}; downloads use this fork's signed checksums.": "更新来自 {repository} 的 {branch} 分支，下载文件使用此定制版的签名校验和。",
     // Provider-specific custom retry policies.
     "Custom strategy": "自定义策略",
@@ -6094,6 +6097,9 @@ const I18N = {
     "taken out of this agent's model list": "已从这个 Agent 的模型列表中移除",
   },
   "zh-TW": {
+    "Retry until success or cancellation": "持續重試直到成功或取消",
+    "Retry-count and time budgets are ignored. Client cancellation and deadlines still stop retries; streamed content is never replayed.": "不受重試次數和時間預算限制。用戶端取消或逾時仍會停止重試；已輸出的串流內容不會重放。",
+    "When retrying until cancellation, use at least 100ms initial delay. Retry-After may extend the wait beyond the backoff cap.": "持續重試的初始間隔至少為 100 毫秒。供應商的 Retry-After 可使等待超過退避間隔上限。",
     "Updates come from {repository}, branch {branch}; downloads use this fork's signed checksums.": "更新來自 {repository} 的 {branch} 分支，下載檔案使用此自訂版的簽名校驗和。",
     // Provider-specific custom retry policies.
     "Custom strategy": "自訂策略",
@@ -12168,6 +12174,9 @@ const I18N = {
     "taken out of this agent's model list": "已從這個 Agent 的模型列表中移除",
   },
   ja: {
+    "Retry until success or cancellation": "成功またはキャンセルまで再試行",
+    "Retry-count and time budgets are ignored. Client cancellation and deadlines still stop retries; streamed content is never replayed.": "回数と時間の上限は適用されません。クライアントのキャンセルや期限で停止し、送信済みのストリーム内容は再送しません。",
+    "When retrying until cancellation, use at least 100ms initial delay. Retry-After may extend the wait beyond the backoff cap.": "継続的な再試行の初期間隔は100ミリ秒以上にしてください。Retry-Afterによりバックオフの上限を超えて待つ場合があります。",
     "Updates come from {repository}, branch {branch}; downloads use this fork's signed checksums.": "更新は {repository} の {branch} ブランチから取得し、このフォークの署名付きチェックサムで検証します。",
     // Provider-specific custom retry policies.
     "Custom strategy": "カスタム戦略",
@@ -18244,6 +18253,9 @@ const I18N = {
     "taken out of this agent's model list": "このエージェントのモデル一覧から外されています",
   },
   de: {
+    "Retry until success or cancellation": "Bis zum Erfolg oder Abbruch wiederholen",
+    "Retry-count and time budgets are ignored. Client cancellation and deadlines still stop retries; streamed content is never replayed.": "Anzahl- und Zeitlimits gelten nicht. Abbruch oder Fristende beim Client stoppen weiterhin die Wiederholungen; bereits gestreamter Inhalt wird nicht erneut gesendet.",
+    "When retrying until cancellation, use at least 100ms initial delay. Retry-After may extend the wait beyond the backoff cap.": "Für fortlaufende Wiederholungen mindestens 100 ms Anfangsintervall verwenden. Retry-After kann die Wartezeit über das Backoff-Limit hinaus verlängern.",
     "Updates come from {repository}, branch {branch}; downloads use this fork's signed checksums.": "Updates kommen aus dem Branch {branch} von {repository}; Downloads werden mit den signierten Prüfsummen dieses Forks geprüft.",
     // Provider-specific custom retry policies.
     "Custom strategy": "Benutzerdefinierte Strategie",

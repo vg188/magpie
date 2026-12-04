@@ -15,13 +15,14 @@ import (
 const ruleUsage = `usage:
   magpie group rule <group>               the group's rules
   magpie group rule add <group> use=<model> [use-effort=low|medium|high|xhigh|max] [tokens=<n>] [images] [effort=on|low|medium|high|xhigh|max] [agents=a,b…]
-                        [intent="<what the message asks for>"] [compact] [time=HH:MM-HH:MM] [days=mon-fri] [tz=<zone>]
+                        [intent="<what the message asks for>"] [compact] [only] [time=HH:MM-HH:MM] [days=mon-fri] [tz=<zone>]
                         [folders=<folder>,…] [except-folders=<folder>,…] [when="<field> <op> <value>"]… [classifier=<model>] [at=<n>]
                                           a rule: a turn that matches it goes to <model>, one of the group's
                                           (or group/<id>, a group in it), first; a model in the group at an
                                           effort of its own is named with it (use=glm/glm-5.3-flash:high).
                                           use=a,b names several, in order: b goes when a can't take the
                                           request, before the models of the rules after it and the others.
+                                          only keeps requests within use: no other member is a fallback.
                                           use-effort= is the reasoning <model> is asked for on the requests
                                           the rule sends it, whatever the agent asked: at the model's nearest
                                           level, or as the agent asked when its levels aren't known
@@ -223,10 +224,14 @@ func ruleLine(r provider.Rule) string {
 	}
 	// the models it sends to, in order: the next when one can't take it
 	uses := strings.Join(r.Uses(), muted.Render(", "))
+	line := strings.Join(r.Conditions(), " · ") + muted.Render(" → ") + uses
 	if r.UseEffort != "" {
-		return strings.Join(r.Conditions(), " · ") + muted.Render(" → ") + uses + muted.Render(" at ") + r.UseEffort
+		line += muted.Render(" at ") + r.UseEffort
 	}
-	return strings.Join(r.Conditions(), " · ") + muted.Render(" → ") + uses
+	if r.Only {
+		line += muted.Render(" (only these members)")
+	}
+	return line
 }
 
 // pruneRules drops the rules for models no longer in the group, saying so.

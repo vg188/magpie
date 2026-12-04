@@ -463,16 +463,29 @@ func TestCustomRetryRuleModeInvalidRequestFailsClosed(t *testing.T) {
 }
 
 func TestCustomRetryRuleModeNonStreamHTTP200Disconnect(t *testing.T) {
-	fresh(t)
-	a := &ruleModeVendor{replies: []ruleModeReply{{200, " \n", true}, {200, "", false}}}
-	b := &ruleModeVendor{}
-	ruleModeProvider(t, "a", provider.Responses, a)
-	ruleModeProvider(t, "b", provider.Chat, b)
-	ruleModeGroup(t, "a/m", []provider.Rule{{Use: "b/m", Compact: true}})
-	customPolicyOn(t, "a", testCustomPolicy(502, 1, "fallback"))
-	code, out := ruleModePost(t, ruleModeGateway(t), "/v1/responses", `{"model":"group/g","input":"hi"}`)
-	if code != 200 || len(a.requests()) != 2 || len(b.requests()) != 0 || !strings.Contains(out, "hello") {
-		t.Fatalf("rule mode did not retry a disconnected non-stream 200 in place: %d %s (a %+v b %+v)", code, out, a.requests(), b.requests())
+	for _, proto := range []provider.Protocol{provider.Chat, provider.Responses} {
+		t.Run(string(proto), func(t *testing.T) {
+			fresh(t)
+			a := &ruleModeVendor{replies: []ruleModeReply{{200, " \n", true}, {200, "", false}}}
+			b := &ruleModeVendor{}
+			ruleModeProvider(t, "a", proto, a)
+			ruleModeProvider(t, "b", provider.Chat, b)
+			ruleModeGroup(t, "a/m", []provider.Rule{{Use: "b/m", Compact: true}})
+			customPolicyOn(t, "a", testCustomPolicy(502, 1, "fallback"))
+			path, body := "/v1/responses", `{"model":"group/g","input":"hi"}`
+			if proto == provider.Chat {
+				path, body = "/v1/chat/completions", exclusiveNormal
+			}
+			code, out := ruleModePost(t, ruleModeGateway(t), path, body)
+			if code != 200 || len(a.requests()) != 2 || len(b.requests()) != 0 || !strings.Contains(out, "hello") {
+				t.Fatalf("rule mode did not retry a disconnected non-stream 200 in place: %d %s (a %+v b %+v)", code, out, a.requests(), b.requests())
+			}
+			for _, call := range a.requests() {
+				if call.Stream {
+					t.Fatalf("non-stream retry unexpectedly requested a stream: %+v", call)
+				}
+			}
+		})
 	}
 }
 

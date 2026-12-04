@@ -9960,6 +9960,11 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 		}
 		heldTail = nil
 	}
+	// A non-stream 200 can be cut short too. Keep its transport error for
+	// the custom policy before a whole reply is released by settle.
+	if !sse && p.CustomErrors() && res.StatusCode < 400 && rerr != nil && rerr != io.EOF && r.Context().Err() == nil {
+		return res.StatusCode, cutMidReply(p.Name, rerr), true
+	}
 	if wholeHold {
 		// the reply was held whole: its own words tell the verdict
 		sniff.tail.see(heldBody)

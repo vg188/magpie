@@ -32,6 +32,11 @@ def no_rule_limit(text):
 PACKAGES = {"rule-line-roundtrip": "./internal/provider", "rule-mode-registry": "./internal/provider"}
 
 CASES = [
+    ("non-stream-read-error", {
+        "internal/gateway/gateway.go": lambda s: replace(s,
+            'if !sse && p.CustomErrors() && res.StatusCode < 400 && rerr != nil && rerr != io.EOF && r.Context().Err() == nil {',
+            'if false && !sse && p.CustomErrors() && res.StatusCode < 400 && rerr != nil && rerr != io.EOF && r.Context().Err() == nil {'),
+    }, "^TestCustomRetryRuleModeNonStreamHTTP200Disconnect$", "rule mode did not retry a disconnected non-stream 200 in place"),
     ("non-stream-transport-before-settle", {
         "internal/gateway/gateway.go": lambda s: replace(s,
             'if custom && hw.whole && !hw.passing && !hw.ended && hw.failure == 0 && hw.status < 400 && call.Error != "" && r.Context().Err() == nil {',

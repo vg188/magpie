@@ -33,11 +33,11 @@ next-candidate action. A response already sent is not silently replayed, and
 client cancellation stops continuing retries.
 For custom provider policies, `passthrough` preserves a non-stream success
 status's transport read error instead of returning success with only the JSON
-sniffer's verdict. A held JSON response whose transport failed is classified
-before `holdWriter.settle` can release it. A severed 200
-therefore reaches the same policy as a pre-content stream failure, rather than
-being sent as an incomplete successful JSON reply. Other error modes retain
-their previous settlement path.
+sniffer's verdict. `holdWriter.settle` already keeps a custom-policy reply held
+for the later failure decision; the retained read error reaches that existing
+classification path. A severed 200 therefore follows the configured policy,
+rather than being sent as an incomplete successful JSON reply. Other error
+modes retain their previous settlement path.
 
 The editor, CLI `routing=rules unmatched=<member|reject>`, and TUI `U` expose the
 same `Group.Pick`. Smart drafts carry that pick through

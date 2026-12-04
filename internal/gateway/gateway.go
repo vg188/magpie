@@ -5506,11 +5506,6 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			logged()
 			break
 		}
-		// A JSON reply is still held here. Judge a cut transport before settle
-		// releases it; otherwise a non-stream 200 bypasses the user's policy.
-		if custom && hw.whole && !hw.passing && !hw.ended && hw.failure == 0 && hw.status < 400 && call.Error != "" && r.Context().Err() == nil {
-			hw.failure, hw.failMsg = http.StatusBadGateway, call.Error
-		}
 		hw.settle()
 		if hw.handedOver {
 			// its refusal came after its reasoning went to the agent: the

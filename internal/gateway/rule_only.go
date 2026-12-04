@@ -10,7 +10,7 @@ import (
 // ruleIsExclusive reads the matched rule before ruleFor finishes annotating
 // its hit. Cost and context optimizations cannot replace an exclusive rule.
 func ruleIsExclusive(g provider.Group, n int) bool {
-	return n > 0 && n <= len(g.Rules) && g.Rules[n-1].Only
+	return g.Routing == provider.RuleMode || n > 0 && n <= len(g.Rules) && g.Rules[n-1].Only
 }
 
 // inRuleMember also keeps account selectors and nested account holds. Two

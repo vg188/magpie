@@ -29,9 +29,40 @@ def no_rule_limit(text):
     return replace(text, "if hit.Only {", "if false {", 2)
 
 
-PACKAGES = {"rule-line-roundtrip": "./internal/provider"}
+PACKAGES = {"rule-line-roundtrip": "./internal/provider", "rule-mode-registry": "./internal/provider"}
 
 CASES = [
+    ("rule-mode-registry", {
+        "internal/provider/routing.go": lambda s: replace(s, "SmallFirst, Manual, RuleMode:", "SmallFirst, Manual:"),
+    }, "^TestCustomRetryRuleModeGroupValidation$", "rule mode validation lost its mode or unmatched destination"),
+    ("rule-mode-selection", {
+        "internal/gateway/rules.go": lambda s: replace(s,
+            "hit.Only, hit.Mode = true, provider.RuleMode", "hit.Only, hit.Mode = false, provider.RuleMode"),
+    }, "^TestCustomRetryRuleModeNeverFallsBack$", "rule mode escaped its selected destination"),
+    ("rule-mode-unmatched", {
+        "internal/gateway/rules.go": lambda s: replace(s,
+            "hit.Use, hit.Default = g.Pick, true", "hit.Default = true"),
+    }, "^TestCustomRetryRuleModeUnmatchedProtocols$", "rule mode lost its explicit unmatched destination"),
+    ("rule-mode-empty", {
+        "internal/provider/group.go": lambda s: replace(s,
+            "return g.Routing == RuleMode || slices.ContainsFunc", "return slices.ContainsFunc"),
+    }, "^TestCustomRetryRuleModeRejectsUnmatched$", "rule mode did not reject an unmatched request"),
+    ("rule-mode-tool-round", {
+        "internal/gateway/rules.go": lambda s: replace(s,
+            "had, within = false, false", "had = false"),
+    }, "^TestCustomRetryRuleModeRematchesToolRound$", "rule mode reused a within-turn decision"),
+    ("rule-mode-provider-budgets", {
+        "internal/gateway/gateway.go": lambda s: replace(s,
+            "if patienceSpared(r) || ruleMode {", "if patienceSpared(r) || ruleMode && false {"),
+    }, "^TestCustomRetryRuleModeDoesNotRestartProviderPolicy$", "rule mode restarted the exhausted provider policy"),
+    ("rule-mode-key-routing", {
+        "internal/gateway/key_routing.go": lambda s: replace(s,
+            " || g.Routing == provider.RuleMode:", ":"),
+    }, "^TestCustomRetryRuleModeKeepsGatewayKeyRoutingOut$", "gateway key routing overrode rule mode"),
+    ("rule-mode-unary-compaction", {
+        "internal/gateway/gateway.go": lambda s: replace(s,
+            "req.compact = unaryCompact(r) || compactionTriggerIn(body)", "req.compact = false"),
+    }, "^TestCustomRetryRuleModeUnaryCompaction$", "rule mode did not match unary compaction"),
     ("rule-line-roundtrip", {
         "internal/provider/ruleparse.go": lambda s: replace(s, "if r.Only {", "if false {"),
     }, "^TestCustomRetryExclusiveRuleLineRoundTrip$", "exclusive rule changed during text round trip"),
@@ -41,7 +72,7 @@ CASES = [
     }, "^TestCustomRetryExclusiveRuleNeverFallsBack$", "exclusive rule escaped to another member"),
     ("exclusive-optimizations", {
         "internal/gateway/rule_only.go": lambda s: replace(s,
-            "return n > 0 && n <= len(g.Rules) && g.Rules[n-1].Only", "return false"),
+            "return g.Routing == provider.RuleMode || n > 0 && n <= len(g.Rules) && g.Rules[n-1].Only", "return false"),
     }, "^TestCustomRetryExclusive(CompactionRejectsCacheSubstitution|EasyTurnRejectsCacheSubstitution|OutgrownAndAutomaticSteps)$",
         "cache optimization escaped exclusive compaction"),
     ("continuous-budgets", {

@@ -165,3 +165,29 @@ func TestDraftModelsCutARouter(t *testing.T) {
 		t.Error("the model the user named was cut")
 	}
 }
+
+// Smart create and a refinement keep the user's unmatched destination, with
+// the same validation as saving the group; drafting still saves nothing.
+func TestCustomRetryRuleModeDraftKeepsUnmatchedDestination(t *testing.T) {
+	deepseekHome(t, "deepseek-v4-pro", "deepseek-v4-flash")
+	for _, pick := range []string{"deepseek/deepseek-v4-pro", ""} {
+		before := Group{ID: "mine", Name: "Mine", Members: []string{"deepseek/deepseek-v4-pro", "deepseek/deepseek-v4-flash"}, Routing: RuleMode, Pick: pick}
+		a := draftOf(before)
+		if a.Pick != pick || a.Routing != RuleMode { t.Fatalf("draft lost its unmatched destination: %+v", a) }
+		answer := `{"name":"Mine","members":["deepseek/deepseek-v4-pro","deepseek/deepseek-v4-flash"],"routing":"rules","pick":"`+pick+`","rules":[{"use":"deepseek/deepseek-v4-flash","compact":true}]}`
+		f := &fakeDrafter{answers: []string{answer}}
+		d, err := DraftGroup(context.Background(), DraftAsk{Text: "Keep the destinations, add compaction", Before: &before}, f.ask)
+		if err != nil || d.Group.Routing != RuleMode || d.Group.Pick != pick || d.Group.ID != before.ID {
+			t.Fatalf("smart draft lost the rule-mode destination: %+v %v", d, err)
+		}
+		if pick != "" && !strings.Contains(f.asked[0], `"pick":"`+pick+`"`) {
+			t.Fatalf("the model was not shown the existing unmatched destination: %s", f.asked[0])
+		}
+	}
+	if !strings.Contains(draftSystem, `"routing": "rules"`) || !strings.Contains(draftSystem, `"pick": "" rejects`) {
+		t.Fatal("smart draft was not told how strict rule routing works")
+	}
+	known := map[string]bool{"deepseek/deepseek-v4-pro":true, "deepseek/deepseek-v4-flash":true}
+	_, err := groupOfDraft(DraftAnswer{Name:"Bad", Members:[]string{"deepseek/deepseek-v4-pro"}, Routing:RuleMode, Pick:"deepseek/deepseek-v4-flash"}, DraftAsk{}, known, nil)
+	if err == nil { t.Fatal("a draft accepted an unmatched destination outside its members") }
+}

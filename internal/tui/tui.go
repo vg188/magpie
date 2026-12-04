@@ -852,6 +852,9 @@ func (m model) View() string {
 		// two lines: there is more to do to a group than one holds
 		footer = hints("↑↓", "model / rule", "J K", "move", "a", "add model", "n", "new rule", "↵", "edit rule", "d", "take out", "esc", "back") + "\n" +
 			pad + hints("E", "effort", "F", "fast", "c", "classifier", "o", "routing", "s", "stays", "x", "context", "l", "levels", "f", "family", "N", "note", "R", "rename")
+		if g, ok := m.group(); ok && g.Routing == provider.RuleMode {
+			footer += " · " + hints("U", "unmatched requests")
+		}
 	case modeName:
 		body = m.viewName()
 		footer = hints("↵", "save", "esc", "cancel")

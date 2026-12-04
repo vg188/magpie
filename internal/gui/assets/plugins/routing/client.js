@@ -834,6 +834,7 @@ function routingPage(part) {
     rotate: ["In turn", "In turn: each message you send goes to the next account, round the list; the agent's tool calls for it stay on the same one. With Stays on Session, a whole conversation stays on one instead."],
     usage: ["Least used first", "Least used first: the account with the most of its allowance left goes first; a key by the tokens magpie sent it lately."],
     pace: ["Use before expiry", "Use before expiry: the account with the most left per hour until it is lost goes first — at its reset, or, when credits in it expire sooner, by those that expire first; an account with five hours and no week by what its five hours have left per hour. One at 90% or more waits until the others can't answer; a key by the tokens magpie sent it lately."],
+    rules: ["Rule mode", "Rule mode: the first matching rule chooses the allowed members. Unmatched requests use the chosen destination or are rejected. Provider error policies handle retries; no other group members are tried."],
     manual: ["Manual", "Manual: every request goes to the model picked on the group's card, over its own accounts or keys."],
     // a provider's keys or a subscription's accounts by weight (#841,
     // rubbzha on X); both strings as the provider editor's routing options
@@ -1111,6 +1112,7 @@ function routingPage(part) {
     const f = r.order[0];
     if (!f) return noneWhy(r);
     const w = who(f);
+    if (r.rule?.default) return t("No rule matched; {who} is the unmatched destination.", { who: w });
     if (r.sealedTask && r.leadAccount === f.id) return t("{who} goes first: it answered the parent agent and may be needed to read this encrypted task.", { who: w });
     if (r.compaction && r.order.length === 1) return t("{who} compacted this conversation natively, and only it can read that compaction, so the conversation stays on it: other accounts aren't asked. Start a new conversation to use them.", { who: w });
     if (r.order.length === 1) {
@@ -1474,6 +1476,7 @@ function routingPage(part) {
     const when = (x.when || []).map(condText).join(", ");
     // the folder the agent said it works in, when a rule asks for one
     const dir = x.folder ? " " + t("The agent works in {folder}.", { folder: x.folder }) : "";
+    if (x.default) return x.use ? t("No rule matched; {who} is the unmatched destination.", { who: x.use }) + dir : t("No rule matched; the request is rejected.") + dir;
     if (x.only && x.use) {
       if (!lead) return null;
       const members = [r.rule.use, ...(x.more || [])].map((id) => useName(r, id)).join(", ");
@@ -7037,7 +7040,7 @@ function routingPage(part) {
   // a group may also be routed by hand: every request to the member the
   // user picks on its card (provider.Manual, #317) — a provider's keys can't
   // and by its members' weights, as a provider's keys are (#1910)
-  const GROUP_ROUTE_OPTS = [...ROUTE_OPTS, ["cheap", "Cheapest first"], ["expiring", "Free quota by expiry"], ["free-cheap", "Free, then cheapest"], ["fit", "Small context first"], ["weight", "By weight"], ["manual", "Manual"]];
+  const GROUP_ROUTE_OPTS = [...ROUTE_OPTS, ["cheap", "Cheapest first"], ["expiring", "Free quota by expiry"], ["free-cheap", "Free, then cheapest"], ["fit", "Small context first"], ["weight", "By weight"], ["manual", "Manual"], ["rules", "Rule mode"]];
   // the group's own built-in plugin rotation routings (app.js ROTATION)
   for (const id of ["cheap", "expiring", "free-cheap", "fit"]) ROTATION.add(id);
   const AFF_OPTS = [["", "Auto"], ["session", "Session"], ["turn", "Within a turn"], ["off", "Off"], ["strict", "Strict"]];
@@ -7108,6 +7111,7 @@ function routingPage(part) {
     "free-cheap": MODES["free-cheap"][1],
     fit: "Small context first: each request goes to the member with the smallest context window that holds it, so the big ones are kept for long requests; a member whose window the request is longer than is left out. Members of one size go as Quota first orders them, and one whose window isn't known goes last.",
     manual: "Manual: every request goes to the model you pick on the group's card, over its own accounts or keys; the others, and the rules, wait until you pick another — none takes over when it fails.",
+    rules: MODES.rules[1],
   };
   // a group in the group, and a provider set to route other than Smart, is
   // routed by its own routing, whatever this one's (planLevel, #576,
@@ -8966,7 +8970,7 @@ function routingPage(part) {
   function flowOf(g, plan) {
     const rules = (Array.isArray(g.rules) ? g.rules : []).filter((r) => r && typeof r === "object");
     const members = (Array.isArray(g.members) ? g.members : []).filter((m) => typeof m === "string");
-    const sim = !rules.length, mode = typeof g.routing === "string" ? g.routing : "";
+    const mode = typeof g.routing === "string" ? g.routing : "", strict = mode === "rules", sim = !rules.length && !strict;
     if (sim && Math.min(members.length, FLOW_SIM) < 2) return null;
     const route = GROUP_ROUTE_OPTS.find(([id]) => id === mode);
     const how = t(route ? route[1] : mode);
@@ -9015,10 +9019,11 @@ function routingPage(part) {
       });
       if (!rows.some((x) => x.dataset.k === "always")) {
         const mc = el("span", "rt-gf-mc bare");
-        mc.append(el("span", "mn", how), el("span", "rt-gf-ef", t("{n} models", { n: members.length })));
+        if (strict) mc.append(g.pick ? chipOf(g.pick, "") : el("span", "mn", t("Reject request")));
+        else mc.append(el("span", "mn", how), el("span", "rt-gf-ef", t("{n} models", { n: members.length })));
         const li = row("·", el("b", "", t("Any other turn")), mc);
         li.dataset.k = "rest";
-        Object.assign(li, { turn: t("Any other turn"), m: how });
+        Object.assign(li, { turn: t("Any other turn"), m: strict ? (g.pick ? nameOf(g.pick) : t("Reject request")) : how });
         rows.push(li);
       }
       // a rule opens to say all of it, and is played next
@@ -9052,10 +9057,10 @@ function routingPage(part) {
     // what it says as it plays
     const say = {
       intro: sim ? t("Your agent sends each request to magpie.") : t("Your agent sends each turn to magpie. magpie checks the rules from the top, and the first that matches picks the model."),
-      rest: t("No rule matches, so “{mode}” picks from all {count} models.", { mode: how, count: members.length }),
+      rest: strict ? (g.pick ? t("No rule matched; {who} is the unmatched destination.", { who: nameOf(g.pick) }) : t("No rule matched; the request is rejected.")) : t("No rule matches, so “{mode}” picks from all {count} models.", { mode: how, count: members.length }),
       newTurn: (s) => t("A new turn: {s}", { s }),
       rule: (n) => t("Rule {n}", { n }),
-      matched: (n, m) => t("Rule {n} matches, so {m} answers. The rest of the group waits behind it in case it fails.", { n, m }),
+      matched: (n, m) => strict ? t("Rule {n} matches, so {m} answers. No other group members are tried.", { n, m }) : t("Rule {n} matches, so {m} answers. The rest of the group waits behind it in case it fails.", { n, m }),
       missing: (n, m) => t("Rule {n} matches, but {m} isn't in your magpie yet.", { n, m }),
       stay: (m) => t("The turn's tool round stays on {m}; the rules aren't checked again.", { m }),
       req: (k) => t("Request {k}", { k }),
@@ -9066,7 +9071,7 @@ function routingPage(part) {
     const said = sim ? [say.intro, ...rows.flatMap((r) => [say.goes(999, r.m), say.limitedCap(r.m), say.usedUpCap(r.m)])]
       : [say.intro, say.rest, ...rows.flatMap((r, i) => [say.newTurn(r.turn), say.matched(i + 1, r.m), say.missing(i + 1, r.m), say.stay(r.m)])];
     const cls = !sim && typeof g.classifier === "string" && !!g.classifier && rules.some((r) => typeof r.intent === "string" && r.intent);
-    const stays = g.affinity !== "off";
+    const stays = !strict && g.affinity !== "off";
 
     // the clock: it runs while the stage is in sight
     let clock = 0, trips = [], seen = false, cue = -1, gone = false, was = false;
@@ -9817,6 +9822,7 @@ function routingPage(part) {
     const m = withJS(GROUP_ROUTE_OPTS, g.routing).find(([id]) => id === (g.routing || "")) || ROUTE_OPTS[0];
     const tags = el("span", "tags");
     tags.append(routeTag(g, m));
+    if (g.routing === "rules") tags.append(el("span", "tag rt-unmatched-tag", t("Unmatched requests") + " → " + (g.pick ? memberLabel(g, g.pick) : t("Reject request"))));
     if (g.affinity) tags.append(el("span", "tag", t(AFF_OPTS.find(([id]) => id === g.affinity)?.[1] || "")));
     if (g.sink && sinkable(g.routing || "")) {
       const k = el("span", "tag sink", t("Rate limited to the back"));
@@ -9905,7 +9911,7 @@ function routingPage(part) {
         closeProtoMenu();
         if (v === cur || (groupDirty() && !(await confirmDiscard()))) return b.focus({ preventScroll: true });
         const n = opts.find(([id]) => id === v)?.[1] || v;
-        await groupAction("save", { id: g.id, name: g.name, note: g.note || "", members: namedOf(g), match: g.match || [], routing: v, pick: g.pick || "", review: g.review || "", affinity: g.affinity || "", sink: !!g.sink && sinkable(v), noSink: !!g.noSink, firstToken: g.firstToken || 0, patience: g.patience || 0, rules: g.rules || [], effort: g.effort || "", classifier: g.classifier || "", classifierMore: g.classifierMore || [], intentSure: g.intentSure ?? null, classifyPrompt: g.classifyPrompt || "", classifyImage: !!g.classifyImage, context: g.context || 0, compact: g.compact || 0, levels: g.levels || [], family: g.family || "", fast: g.fast || [], ultra: g.ultra || [], off: g.off || [], weights: g.weights || {}, effortMaps: g.effortMaps || {}, accounts: g.accounts || [], unlists: !!g.unlists },
+        await groupAction("save", { id: g.id, name: g.name, note: g.note || "", members: namedOf(g), match: g.match || [], routing: v, pick: v === "rules" && cur !== "rules" ? g.pick || g.members.find((id) => !(g.off || []).includes(id)) || "" : g.pick || "", review: g.review || "", affinity: g.affinity || "", sink: !!g.sink && sinkable(v), noSink: !!g.noSink, firstToken: g.firstToken || 0, patience: g.patience || 0, rules: g.rules || [], effort: g.effort || "", classifier: g.classifier || "", classifierMore: g.classifierMore || [], intentSure: g.intentSure ?? null, classifyPrompt: g.classifyPrompt || "", classifyImage: !!g.classifyImage, context: g.context || 0, compact: g.compact || 0, levels: g.levels || [], family: g.family || "", fast: g.fast || [], ultra: g.ultra || [], off: g.off || [], weights: g.weights || {}, effortMaps: g.effortMaps || {}, accounts: g.accounts || [], unlists: !!g.unlists },
           t("{name}: {routing}", { name: g.name, routing: t(n) }));
         // the rows were drawn anew: the keyboard stays on this one's routing
         gList.querySelector(`.rt-group[data-id="${CSS.escape(g.id)}"] .rt-groute`)?.focus({ preventScroll: true });
@@ -10828,7 +10834,24 @@ function routingPage(part) {
     const drawFig = () => drawRotFig(rFig, d.routing === "rotate", d.affinity || "");
     drawFig();
     const rw = el("div");
-    rw.append(routingSegs(withJS(GROUP_ROUTE_OPTS, d.routing).map(([id, n, js]) => [id, t(n), , js]), d.routing, (v) => { d.routing = v; rHint.textContent = gHint(v); drawFig(); draw(); drawRules(); drawSink(); }), rHint, rFig);
+    const unmatched = el("div", "rt-unmatched");
+    const unmatchedPick = el("button", "proto");
+    unmatchedPick.type = "button";
+    unmatchedPick.setAttribute("aria-label", t("Unmatched requests"));
+    const drawUnmatched = () => {
+      unmatched.hidden = d.routing !== "rules";
+      unmatchedPick.replaceChildren(el("span", "", d.pick ? memberName(d.pick) : t("Reject request")), svg(CHEV, 10, 1.8));
+    };
+    unmatchedPick.onclick = () => openProtoMenu(unmatchedPick,
+      [{ v: "", name: "Reject request", note: "" }, ...d.members.map((id) => ({ v: id, name: memberName(id), literalName: true, note: "" }))],
+      d.pick || "", (v) => { d.pick = v; drawUnmatched(); }, "Unmatched requests");
+    unmatched.append(el("span", "lab", t("Unmatched requests")), unmatchedPick,
+      el("div", "hint", t("Choose the destination for requests that match no rule.")));
+    drawUnmatched();
+    rw.append(routingSegs(withJS(GROUP_ROUTE_OPTS, d.routing).map(([id, n, js]) => [id, t(n), , js]), d.routing, (v) => {
+      if (v === "rules" && d.routing !== "rules") d.pick ||= d.members.find((id) => !d.off.includes(id)) || "";
+      d.routing = v; rHint.textContent = gHint(v); drawUnmatched(); drawFig(); draw(); drawRules(); drawSink();
+    }), rHint, unmatched, rFig);
     rw.append(el("div", "hint", t(GROUP_NEST)));
     advIn.append(el("label", "", t("Routing")), rw);
     // one rate limited with quota left: its place, or the back
@@ -11156,7 +11179,7 @@ function routingPage(part) {
       rTry.hidden = !none;
       // only what holds the rules back is said in a line: how they work is
       // under the ⓘ beside Add a rule
-      rHint2.textContent = d.members.length < 2 ? t("With two models or more, a rule can send some turns to one of them first.")
+      rHint2.textContent = d.routing === "rules" ? t("Rule mode never falls through to other group members.") : d.members.length < 2 ? t("With two models or more, a rule can send some turns to one of them first.")
         : d.routing === "manual" ? t("The rules wait while you pick the model by hand.")
         : none ? (d.routing ? t("No rules: the members go by the routing set under Advanced, {mode}; if one fails, the next takes over.", { mode: t((GROUP_ROUTE_OPTS.find((o) => o[0] === d.routing) || ["", d.routing])[1]) })
           : t("No rules: Quota first, which doesn't judge how hard a task is. The member whose allowance renews soonest goes first, ties in the listed order; if it fails, the next takes over.")) : "";
@@ -11635,14 +11658,14 @@ function routingPage(part) {
           need.textContent = need.hidden ? "" : t(r.pause ? "A pause needs hours, days, agents or folders. Add one with its +, or remove the rule from its ⋯ menu" : "This rule has no condition. Add one with its +, or remove the rule from its ⋯ menu");
           const bits = [], uses = rUses(r);
           if (r.pause) bits.push(t("left out of the group then: not tried, not a fallback"));
-          if (r.only && !r.pause) bits.push(t("Only the listed members are tried; failures never open other group members."));
+          if ((r.only || d.routing === "rules") && !r.pause) bits.push(t("Only the listed members are tried; failures never open other group members."));
           // each model the rule names, by name when it names more than one
           for (const u of r.pause ? [] : uses) {
             const m = infoOf(u), of = (s) => bits.push(uses.length > 1 ? `${memberName(u)}: ${s}` : s);
             if (r.images && m && m.ready && !m.images) of(t("it doesn't take images"));
             if (r.tokens && m?.context && m.context < r.tokens) of(t("it takes {n} tokens", { n: m.context.toLocaleString(intlLang()) }));
             // a summary longer than it takes goes by the rule's next, the next rule, or the group
-            if (r.compact && !r.only && m?.context && d.members.some((id) => (infoOf(id)?.context || 0) > m.context)) of(t("longer conversations skip it: it takes {n} tokens", { n: m.context.toLocaleString(intlLang()) }));
+            if (r.compact && !r.only && d.routing !== "rules" && m?.context && d.members.some((id) => (infoOf(id)?.context || 0) > m.context)) of(t("longer conversations skip it: it takes {n} tokens", { n: m.context.toLocaleString(intlLang()) }));
           }
           const from = clockOf(r.time?.from), to = clockOf(r.time?.to);
           if (from && to && to < from) bits.push(t("runs past midnight, into the next day"));
@@ -11675,7 +11698,7 @@ function routingPage(part) {
           then.append(act);
         }
         then.append(ub);
-        if (r.only && !r.pause) then.append(el("span", "tag rt-only", t("Only these members")));
+        if ((r.only || d.routing === "rules") && !r.pause) then.append(el("span", "tag rt-only", t("Only these members")));
         // the reasoning the rule asks its model for (#2633): an intent
         // picks the model and its effort as a pair. Unset, the model is
         // asked as the agent asked, and nothing is drawn; it is set from
@@ -11708,7 +11731,7 @@ function routingPage(part) {
             { name: "Move up", icon: MOVE_UP, off: i === 0, run: () => move(i - 1) },
             { name: "Move down", icon: MOVE_DOWN, off: i === d.rules.length - 1, run: () => move(i + 1) },
             ...(r.pause ? [] : [
-              { name: r.only ? "Allow other members as fallbacks" : "Only these members", icon: RULE_SEND, sep: true, run: () => { r.only = !r.only; drawRules(); } },
+              ...(d.routing === "rules" ? [] : [{ name: r.only ? "Allow other members as fallbacks" : "Only these members", icon: RULE_SEND, sep: true, run: () => { r.only = !r.only; drawRules(); } }]),
               { name: r.useEffort ? "Change its reasoning" : "Set its reasoning", icon: RULE_EFFORT, sep: true, run: (ev) => pickEffort(more, ev) },
             ]),
             r.pause
@@ -12010,6 +12033,7 @@ function routingPage(part) {
       if (d.rules.some((r) => r.intent) && !d.classifier) return status(t("Choose the model that tells which intent a message is"), "warn");
       if (d.effort === "auto" && !d.classifier) return status(t("Choose the model that rates how hard a turn is"), "warn");
       if (own && !d.levels.length) return status(t("Pick a level to offer, or leave them to its models"), "warn");
+      if (d.routing === "rules" && d.pick && !d.members.includes(d.pick)) return status(t("Choose an unmatched destination from this group's members, or reject unmatched requests."), "warn");
       saveBtn.classList.add("busy");
       // refused, Add can be pressed again (busy, it takes no clicks)
       groupAction("save", { id: idOf(), from: g?.id, name: d.name.trim() || idOf(), note: (d.note || "").trim(), members: namedOf(d), placed: d.members, match: d.match, routing: d.routing, pick: d.pick || "", review: d.members.length > 1 && d.members.includes(d.review) ? d.review : "", affinity: d.affinity, sink: d.sink === "sink" && sinkable(d.routing), noSink: d.sink === "", firstToken: d.firstToken || 0, patience: d.patience || 0, rules: d.rules, effort: d.effort, classifier: d.rules.some((r) => r.intent) || d.effort === "auto" ? d.classifier : "", classifierMore: d.rules.some((r) => r.intent) || d.effort === "auto" ? d.classifierMore || [] : [], intentSure: d.intentSure ?? null, classifyPrompt: (d.classifyPrompt || "").trim(), classifyImage: !!d.classifyImage, context: d.context || 0, compact: d.compact || 0, levels: own ? d.levels : [], family: g?.family || "", fast: d.fast.filter((x) => d.members.includes(x)), ultra: d.ultra.filter((x) => d.fast.includes(x) && d.members.includes(x)), off: d.off.filter((x) => d.members.includes(x)), weights: Object.fromEntries(Object.entries(d.weights).filter(([x, n]) => d.members.includes(x) && n > 1)), effortMaps: Object.fromEntries(Object.entries(d.effortMaps).filter(([x, m]) => d.members.includes(x) && Object.keys(m).length)), accounts: d.accounts.filter((a) => accountPids().includes(a.slice(0, a.indexOf("/")))), keys: d.keys, redact: d.redact || "follow", unlists: !!d.unlists, template: d.template || "" }, t(g ? "{name} saved" : "{name} added", { name: d.name.trim() || idOf() }))

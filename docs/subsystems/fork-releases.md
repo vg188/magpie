@@ -85,6 +85,15 @@ Page suites run on separate Ubuntu 24.04 workers and install only their
 matrix browser, using the pinned Playwright dependency table rather than a
 moving Ubuntu image. Each runs one browser test file at a time; the source
 commit is still the publisher's exact `source_ref`.
+Rule-mode verification connects mock vendors to actual HTTP gateway listeners,
+covering selected/default destinations, rejection, JSON and SSE, explicit unary
+compaction, severed 200 replies and cancellation. Its negative guards remove each
+selection/default/key/budget/compaction protection and require the matching
+behavioral failure. The routing page suite includes official Smart create, and
+upstream page regressions cover the model-name, key-name, sidebar, panel and
+session changes included in the December 4 source sync. These are verification
+jobs only: they never publish, install or rewrite a live provider configuration.
+
 Listener startup and same-port rebind regressions run with 20 race
 repetitions. Their [negative guards](../../.github/scripts/check-listener-guards.py)
 remove each imported fix, require its behavioral failure, and restore the

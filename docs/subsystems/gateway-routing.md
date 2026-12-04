@@ -4,6 +4,49 @@
 
 API-key providers can opt into ordered custom error rules before any response content is released. The request loop owns the policy budget and suppresses lower-level automatic error retries; legacy `passErrors` is unchanged. Opt-in `untilCanceled` retries ignore count and elapsed budgets but still obey client cancellation/deadlines and never replay released content. A custom policy with `untilCanceled` does not automatically rest a candidate after a late stream failure, including an HTTP 200 whose connection breaks; client retries are routed afresh. Bounded custom policies retain their previous late-failure rest behavior, including within an exclusive rule's permitted alternatives; candidate restrictions and retry strategy are independent choices. Gateway-generated pre-content no-progress timeouts are also owned by the policy. Configuration, bounds, unmatched/exhausted behavior and protocol forwarding are specified in [custom retry policies](../custom-retry-policy.md). The implementation is [`retry_policy.go`](../../internal/gateway/retry_policy.go), with the provider schema and matcher in [`provider/retry_policy.go`](../../internal/provider/retry_policy.go).
 
+## Rule routing mode (vg188 fork)
+
+A group with `routing: "rules"` (`provider.RuleMode`) checks its rules for each
+request. The first matching rule's `use` and explicit `more` are the complete
+allowed member list; later matching rules and the group's other members are not
+fallbacks. With no match, `Group.Pick` is the unmatched destination, or an empty
+pick rejects the request. An unmatched pick outside the group's members is
+refused when saving. Existing modes and per-rule `only` flags are unchanged.
+
+[`Group.Ruled`, `cleanGroup`, `pools`](../../internal/provider/group.go) keep a
+rule-mode group active even without rules and keep it out of cross-member quota
+pooling. [`ruleFor`, `ruleOver`, `nestedRules`](../../internal/gateway/rules.go)
+reuse the existing condition matching, skip cache and within-turn substitutions,
+mark default hits, and restrict nested candidates. Explicit Responses compaction
+requests are marked at the request boundary in
+[`serve`](../../internal/gateway/gateway.go); only rule mode uses this mark for
+rule matching, preserving other modes' prompt matching. An unreadable request
+cannot bypass rule-mode selection. Unavailable destinations are errors, never
+permission to borrow a different member. Key/account limits, protocol capability
+checks and sealed compaction ownership still apply.
+
+[`keyRouted`](../../internal/gateway/key_routing.go) preserves rule mode even when
+a gateway key sets another routing. The selected provider's error mode and retry
+policy own retries; `serve` disables group Patience rounds for rule-mode hits,
+including nested ones. Explicit `more` remains available to a provider policy's
+next-candidate action. A response already sent is not silently replayed, and
+client cancellation stops continuing retries.
+
+The editor, CLI `routing=rules unmatched=<member|reject>`, and TUI `U` expose the
+same `Group.Pick`. Smart drafts carry that pick through
+[`DraftAnswer`, `draftOf`, `groupOfDraft`](../../internal/provider/groupdraft.go).
+Rules are not generated or rewritten merely by changing mode. Older gateways do
+not understand this mode; upgrade the running gateway before using or importing
+it. See [configuration and examples](../custom-retry-policy.md#规则模式路由选择与错误处理分开).
+
+[`rule_mode_test.go`](../../internal/gateway/rule_mode_test.go) connects HTTP
+mock vendors to a real HTTP gateway and exercises JSON/SSE, compaction, selected
+and unmatched failures, disconnected 200 replies, cancellation and continuation,
+explicit `more`, nested rejection, and key-routing isolation. Provider, draft,
+CLI and TUI tests cover validation and round trips. Cloud
+[fault injections](../../.github/scripts/check-routing-rule-guards.py) require
+behavioral failures without each mode guard and restore files byte-for-byte.
+
 ## Exclusive routing rules (vg188 fork)
 
 A rule's optional `only` makes its `use` and `more` the complete candidate list, rather than an ordering preference. The top-level rule narrows members before candidate availability, access, protocol, affinity and context checks; a chosen member that is unavailable does not open another rule or another group member. A compaction rule with `only` is not skipped in favor of a larger, unrelated model: existing context guards apply within its chosen list. Nested exclusive rules also narrow the final candidate list, including held/unlisted alternatives and Strict affinity's refusal fallbacks. A member that is itself a group still makes its own internal choice. Cache-cost substitutions, automatic within-turn steps and context-growth substitutions cannot replace a matched exclusive rule; a new turn may match a different user-defined rule.

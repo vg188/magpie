@@ -12,10 +12,10 @@ const models = members.map((id) => ({ id, name: id, providerName: id[0], icon: "
 const keys = ["Edit", "Save", "Any token count", "Only these members", "Allow other members as fallbacks",
   "Only the listed members are tried; failures never open other group members."];
 
-function serve(lang, posts) {
-  let rules = [{ use: members[1], compact: true }, { use: members[0], tokens: 1 }];
-  const groups = () => ({ models, pools: [], groups: [{ id: "g", name: "GPT and compaction", members, routing: "order", affinity: "off", ready: true,
-    rules: structuredClone(rules), memberInfo: members.map((id) => ({ id, ready: true })) }] });
+function serve(lang, posts, initial = {}) {
+  let group = { id: "g", name: "GPT and compaction", members, routing: "order", affinity: "off",
+    rules: [{ use: members[1], compact: true }, { use: members[0], tokens: 1 }], ...initial };
+  const groups = () => ({ models, pools: [], groups: [{ ...structuredClone(group), ready: true, memberInfo: members.map((id) => ({ id, ready: true })) }] });
   return async (route) => {
     const url = new URL(route.request().url());
     const json = (data) => route.fulfill({ json: data });
@@ -32,7 +32,7 @@ function serve(lang, posts) {
     if (url.pathname.startsWith("/api/groups/") && route.request().method() === "POST") {
       const body = route.request().postDataJSON();
       posts.push({ path: url.pathname, body });
-      if (url.pathname === "/api/groups/save") rules = structuredClone(body.rules);
+      if (url.pathname === "/api/groups/save") group = { ...group, ...structuredClone(body) };
       return json(groups());
     }
     if (url.pathname === "/api/providers") return json({ providers: [], presets: [], excluded: [], gateway: { running: true, window: true } });
@@ -109,6 +109,68 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       const relaxed = await save();
       assert.equal(relaxed.rules[0].only, false);
       assert.equal(relaxed.rules[1].only, true);
+      assert.deepEqual(errors, []);
+    });
+  }
+}
+
+// Rule mode is a group choice. It makes rules exclusive without rewriting
+// their flags and exposes a separate, explicitly saved unmatched policy.
+for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) for (const width of [1100, 420]) {
+    test(`${engine} ${lang} ${width}: rule mode keeps rule selection and unmatched policy separate`, async (t) => {
+      const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+      const page = await (await browser.newContext({ viewport: { width, height: 1100 }, reducedMotion: "reduce" })).newPage();
+      t.after(async () => { await browser.close(); });
+      page.setDefaultTimeout(15000);
+      const errors = [], posts = [];
+      page.on("pageerror", (e) => errors.push(e.message));
+      await page.route("**/*", serve(lang, posts, { rules: [{ use: members[1], compact: true }] }));
+      await page.goto("http://magpie.test/?view=groups");
+      const card = page.locator(".rt-group", { hasText: "GPT and compaction" });
+      await card.waitFor();
+      const say = (key) => page.evaluate((key) => t(key), key);
+      const ed = page.locator(".rt-gedit");
+      const open = async () => { await card.getByRole("button", { name: await say("Edit"), exact: true }).click(); await ed.waitFor(); };
+      const save = async () => { await ed.getByRole("button", { name: await say("Save"), exact: true }).click(); await ed.waitFor({ state: "detached" }); return posts.filter((p) => p.path === "/api/groups/save").at(-1).body; };
+      await open();
+      await ed.getByRole("button", { name: await say("Rule mode"), exact: true }).click();
+      assert.equal(await ed.locator(".rt-only").count(), 1);
+      const choice = ed.locator(".rt-unmatched button.proto");
+      assert((await choice.textContent()).toLowerCase().includes("gpt"), "the unmatched choice is visible");
+      assert((await ed.locator(".rt-gadv").textContent()).includes(await say("Rule mode never falls through to other group members.")) ||
+        (await ed.textContent()).includes(await say("Rule mode never falls through to other group members.")));
+      await ed.locator(".rt-rmore").click();
+      assert.equal(await page.locator(".row-menu .rm-item", { hasText: await say("Allow other members as fallbacks") }).count(), 0, "rule mode has no fallback toggle");
+      await page.keyboard.press("Escape");
+      await choice.click();
+      await page.locator(".proto-menu .pm-item", { hasText: await say("Reject request") }).click();
+      assert.equal(posts.filter((p) => p.path === "/api/groups/save").length, 0, "changing the choice only edits the draft");
+      const bounds = await choice.boundingBox();
+      assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width + 1, "the unmatched picker fits the window");
+      if (process.env.ARTIFACT_DIR) {
+        await fs.mkdir(process.env.ARTIFACT_DIR, { recursive: true });
+        await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `${engine}-${lang}-${width}-rule-mode-editor.png`), fullPage: true });
+      }
+      const rejected = await save();
+      assert.equal(rejected.routing, "rules");
+      assert.equal(rejected.pick, "");
+      assert.equal(rejected.rules.length, 1, "no hidden catch-all rule is generated");
+      assert.notEqual(rejected.rules[0].only, true, "the group mode does not mutate legacy rule flags");
+      assert((await card.locator(".rt-unmatched-tag").textContent()).includes(await say("Reject request")));
+      await open();
+      assert((await ed.locator(".rt-unmatched button.proto").textContent()).includes(await say("Reject request")), "reject survives reopen");
+      await ed.locator(".rt-unmatched button.proto").click();
+      await page.locator(".proto-menu .pm-item", { hasText: "hy" }).click();
+      const selected = await save();
+      assert.equal(selected.pick, members[1]);
+      await open();
+      await ed.getByRole("button", { name: await say("In order"), exact: true }).click();
+      assert.equal(await ed.locator(".rt-unmatched").isVisible(), false);
+      assert.equal(await ed.locator(".rt-only").count(), 0, "legacy mode restores legacy rule semantics");
+      const legacy = await save();
+      assert.equal(legacy.routing, "order");
+      assert.notEqual(legacy.rules[0].only, true);
       assert.deepEqual(errors, []);
     });
   }

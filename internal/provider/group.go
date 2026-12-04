@@ -79,7 +79,7 @@ const EffortAuto = "auto"
 // begins: a rule to put a member first, or the turn's effort. A pause
 // rule decides nothing then (PausedOut is looked at on every request).
 func (g Group) Ruled() bool {
-	return slices.ContainsFunc(g.Rules, func(r Rule) bool { return !r.Pause }) || g.Effort == EffortAuto
+	return g.Routing == RuleMode || slices.ContainsFunc(g.Rules, func(r Rule) bool { return !r.Pause }) || g.Effort == EffortAuto
 }
 
 // Manual is a group's routing when the user picks which member it uses,
@@ -88,6 +88,11 @@ func (g Group) Ruled() bool {
 // others, and the rules, wait until another is picked or the group is
 // routed otherwise. The pick is changed on the group's card, in a click.
 const Manual = "manual"
+
+// RuleMode sends a request to the first matching rule's Uses alone. Pick is
+// its unmatched destination; an empty Pick rejects requests that match no rule.
+// Provider error policies remain responsible for retries and final errors.
+const RuleMode = "rules"
 
 // Picked is the member a manual group sends to: the one the user picked
 // while it is in the group, else its first.
@@ -142,7 +147,7 @@ func (g Group) Within(in Group) Group {
 // pools: a group routed so weighs its members' keys and accounts as one
 // pool, a provider left on the default among them.
 func pools(routing string) bool {
-	return routing != "" && routing != Ordered && routing != Weighted && routing != Manual
+	return routing != "" && routing != Ordered && routing != Weighted && routing != Manual && routing != RuleMode
 }
 
 // PatienceOff, PatienceDefault and PatienceLongest are a group's
@@ -272,9 +277,9 @@ type Group struct {
 	// order, with their rules, but sent nothing until switched on again,
 	// so trying a group without one doesn't mean taking it out.
 	Off []string `json:"off,omitempty"`
-	// Pick is the member a Manual group sends every request to, as the
-	// user picked it on the group's card; "" is its first. It is kept
-	// while the group routes otherwise, for when it is manual again.
+	// Pick is a Manual group's chosen member (empty means its first), or a
+	// RuleMode group's unmatched destination (empty rejects unmatched requests).
+	// Other routings retain it without using it.
 	Pick string `json:"pick,omitempty"`
 	// Review is the member that reviews the group's final answers (an
 	// Advisor Gate, as Switchyard calls it): a reply of any other member
@@ -2368,6 +2373,9 @@ func cleanGroup(g Group, f file) (Group, error) {
 		g.Pick = cleanMember(entries, g.Pick)
 	}
 	if !slices.Contains(g.Members, g.Pick) {
+		if g.Routing == RuleMode && g.Pick != "" {
+			return Group{}, fmt.Errorf("unmatched destination %s is not a member of %s", g.Pick, g.Name)
+		}
 		g.Pick = "" // taken out of the group: its first, when manual
 	}
 	if g.Routing == Manual && g.Pick == "" && len(g.Members) > 0 {

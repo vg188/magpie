@@ -77,33 +77,66 @@ API key 供应商的 **Advanced → Errors → Custom strategy（自定义策略
 
 低层自动错误修正不会与自定义模式叠加。magpie 为修复自己生成的供应商文件引用或请求状态而做的恢复，仍保留原有逻辑。
 
-## 普通请求只用 GPT，压缩只用另一个模型
+## 规则模式：路由选择与错误处理分开
 
-“按顺序”和“保持顺位”不等于禁止回退。原有路由规则只把指定成员排在前面；该成员失败或休眠时，组内其他成员仍可被选中。
+路由组新增 **Advanced → Routing → Rule mode（规则模式）**。这是一个通用模式，不绑定 GPT、HY 或任何供应商，不会替用户改写已有组和供应商配置。
 
-这是通用的路由与错误处理功能，不绑定某个供应商或模型，也不会自动修改现有配置。`only` 和 `untilCanceled` 默认关闭。路由规则决定**允许哪些成员**，供应商错误规则决定**哪些错误要重试、转发或在允许的成员间回退**。
+规则模式按每个请求检查用户配置的规则，**第一条匹配的规则决定允许的成员**：
 
-在路由组的每条规则右侧 `⋯` 菜单选择「只尝试这些成员」（`only: true`），可把这条规则的 `use` / `more` 变成完整候选列表。后续匹配规则和其他组成员不再作为备用；指定成员关闭、暂停、额度不足或不支持请求时，也不改选组内其他模型。缓存成本优化、同一轮内的自动升降级和上下文溢出优化不能把请求换到另一条规则；新的一轮仍可匹配用户配置的其他规则。嵌套组中的独占规则同样限定整条请求；所指定的成员若本身是一个组，其内部仍按该组的规则选择。
+- 命中规则：只使用该规则的 `use` 和用户明确列出的 `more`。不把后面的匹配规则或组内其他成员自动加为备用。
+- 未命中：使用 **Unmatched requests（未命中规则）** 中指定的成员。也可以选择 **Reject request（拒绝请求）**；JSON 中 `pick` 为空或省略时即为拒绝，没有隐含的“第一个成员”。
+- 指定成员关闭、被暂停、额度不足或不支持该请求时，返回错误，不另选其他成员。
+- 前一次请求的缓存和同一轮内的自动升降级不会替规则改选目标；下一次请求重新按当前规则匹配。原有账号选择、密钥限制、协议能力和原生压缩的加密归属仍受保护。
+- 目标成员也可以是嵌套组；只在该目标组内继续按它的配置选择，不开放外层组的其他成员。
 
-例如，用户的组按以下顺序配置：
+供应商的 Errors 设置仍负责错误匹配、重试、间隔、耗尽动作和转发。规则模式不会在供应商策略结束后再启动组级 Patience 重试，也不会把供应商“尝试下一个候选”解释为允许跳出本规则或未命中目标。规则明确配置 `more` 时，下一候选仍可以在这个允许列表内。
 
-1. 压缩上下文 → `workbuddy/hy4flash-free`，开启「只尝试这些成员」。
-2. 在 `+` 条件菜单选择「任意 token 数」（`tokens ≥ 0`）→ `a/gpt-6.1-sol`，开启「只尝试这些成员」。不再加其他条件，这条规则作为正常请求的兜底。空白的 token 输入仍不是全匹配条件。
+### 示例：正常请求到 GPT，压缩请求到 HY
 
-对应的组规则为：
+1. 把实际的 GPT 和 HY 模型加入组。
+2. 将 Routing 设为「规则模式」。
+3. 只加一条规则：**压缩上下文 → HY**。
+4. 将「未命中规则」的目标设为 **GPT**，保存。
+5. 在 GPT 供应商自己的「错误 → 自定义策略」中配置需要的错误处理。若要一直重试，按需开启「持续重试直到成功或取消」。
+
+这里不需要额外生成一条全匹配规则，也不需要逐条开启 `only`。以下模型 id 只是示例，应换成用户实际选中的成员：
 
 ```json
-[
-  { "use": "workbuddy/hy4flash-free", "compact": true, "only": true },
-  { "use": "a/gpt-6.1-sol", "where": [{ "field": "tokens", "op": "gte", "value": "0" }], "only": true }
-]
+{
+  "id": "g",
+  "name": "Conversation and compaction",
+  "members": ["a/gpt", "b/hy"],
+  "routing": "rules",
+  "pick": "a/gpt",
+  "rules": [
+    { "use": "b/hy", "compact": true }
+  ]
+}
 ```
 
-在需要持续重试的供应商的「错误 → 自定义策略」中开启「持续重试直到成功或取消」。用户可为状态码、供应商错误码和内容分别定义规则；若确实需要任何错误都重试，可在最后添加一条**状态码、错误码、内容条件全空**，动作为「重试当前请求」的兜底规则，并设置至少 100ms 的初始间隔。这会连永久错误一起重试，应按需开启并留意计费。这样，普通请求在同一候选上重试，不会因重试预算耗尽、HTTP 200 断流或候选休眠转到 HY；压缩请求独立选择 HY，不改变后续正常请求的选择。原有安全和访问控制、账号上限和协议约束不被绕过；无法发送的请求仍可返回错误。
+CLI 使用 `unmatched` 设置未命中目标；原有 `pick` 命令仍会切换为手动模式：
 
-已经输出的流无法无损重放。此时网关返回流内错误，客户端发起的下一次正常请求仍只能选择 GPT。这是禁止模型切换的保障，不是把两个回答拼成一个。
+```sh
+magpie group add g models=a/gpt,b/hy routing=rules unmatched=a/gpt
+magpie group rule add g use=b/hy compact
+magpie group set g unmatched=reject
+```
 
-CLI 和 TUI 的规则列表会标明独占状态；TUI 输入规则也使用同一解析器。CLI 可设置独占规则，例如 `magpie group rule add a use=a/gpt-6.1-sol only 'when=tokens >= 0'`。旧版本不会识别 `only` 或 `untilCanceled`，需要先升级实际运行的网关；仅把新字段写给旧版本不能提供这些保障。
+TUI 中 `o` 轮换到「规则模式」，在选中的模型上按 `U` 设置未命中目标；再次对同一目标按 `U` 改为拒绝。GUI 的选择只修改编辑草稿，直到 Save 才落盘。Smart create 也会保留并展示 `routing` / `pick`，保存前仍需用户确认。
+
+### 流式和非流式边界
+
+普通 JSON 请求、SSE 流和非流式 `/responses/compact` 都遵守同一候选边界。压缩目标必须实际支持所请求的接口；选择一个只提供 Chat 的模型，不会使它自动获得原生 `/responses/compact` 能力。
+
+HTTP 200 在有任何回答内容之前断开，可由供应商的自定义规则作为传输错误重试，仍限于所选目标。已开始向客户端输出的流无法无损重放，此时返回流内错误；客户端取消后，后台重试随请求结束，下一次普通请求仍重新选择 GPT，不拼接两个模型的回答。
+
+若确实需要所有错误持续重试，可在供应商错误规则末尾添加一条**状态码、错误码、内容条件全空**的“重试当前请求”规则，初始间隔至少 100ms。这也会重试永久错误，必须由用户按需启用，并留意计费。
+
+### 兼容原有模式
+
+「额度优先」「按顺序」「手动」等已有模式保持原有含义。之前的逐条 `only: true` 独占规则仍可使用；切换到规则模式不改写这些标记，切回原模式后仍按原标记运行。规则模式默认不会替已有组启用。
+
+旧版本不理解 `routing: "rules"`、`only` 或 `untilCanceled`。应先升级实际运行的网关，不能仅把新字段写进旧版本配置或导入旧网关就认为这些保障已生效。
 
 ## 自定义转发内容
 
@@ -161,7 +194,7 @@ CLI 和 TUI 的规则列表会标明独占状态；TUI 输入规则也使用同�
 
 ## GitHub Actions 构建与独立发布
 
-源码位于 `vg188/magpie`，独立发布仓库为 `vg188/magpie-releases`。全部编译、后端测试和浏览器验证在 GitHub Actions 执行。本版本同步官方 `0.1.5475` 的源码提交 `c369c70d006662d2c9bee254383f2170c3529b47`。
+源码位于 `vg188/magpie`，独立发布仓库为 `vg188/magpie-releases`。全部编译、后端测试和浏览器验证在 GitHub Actions 执行。本次源码同步到官方提交 `a6f0141f212573c5b53a27ddc5ff7a95aeb37e51`（2026 年 12 月 4 日 19:19:25，Asia/Shanghai），保留官方 Smart create 等更新。源码验证不等于发布或安装。
 
 1. **Fork CI** 验证自定义策略、旧错误模式、完整 Linux 测试、Windows 更新器测试、竞态检查和五语言 Chromium / WebKit 页面。
 2. 源码仓库的 **Fork Release** 把精确提交 SHA 交给发布仓库。发布仓库验证该提交后，构建 Windows、Linux、macOS 双架构桌面包和七个 CLI 目标。
@@ -180,9 +213,13 @@ Windows 的旧安装逻辑会把官方 `0.1.5465` 判成比定制版 `0.1.0` 更
 ## 实现边界与回归测试
 
 - 配置、校验、深拷贝和匹配：`internal/provider/retry_policy.go` / `retry_policy_test.go`。
+- 规则模式及模型选择边界：`internal/provider/group.go`、`internal/gateway/rules.go`、`internal/gateway/rule_only.go`、`internal/gateway/key_routing.go`。
+- 模拟供应商接入真实 HTTP 网关：`internal/gateway/rule_mode_test.go`，覆盖 Chat / Messages / Responses、流式和非流式、压缩、503、HTTP 200 断流、取消后继续、嵌套组和密钥路由覆盖。
+- 负向验证：`.github/scripts/check-routing-rule-guards.py` 在云端逐项移除规则模式保护，必须出现指定行为的 `FAIL`，再逐字节恢复源码。
 - 请求预算、间隔、转发及流式边界：`internal/gateway/retry_policy.go` / `retry_policy_test.go`，由主候选循环执行。
 - 保存、旧客户端兼容、无效参数不覆盖：`internal/gui/retry_policy_test.go`。
-- 浏览器：`internal/gui/tests/provider-pass-errors.test.cjs` 在 Chromium / WebKit、五种语言、宽/窄窗口验证规则编辑、保存、取消、排序和输入校验。
+- 路由浏览器：`internal/gui/tests/group-exclusive.test.cjs` 和 `group-smart-create.test.cjs` 验证模式选择、未命中目标/拒绝、保存/重开和草稿图示；五种语言、宽/窄窗口、Chromium / WebKit。
+- 供应商浏览器：`internal/gui/tests/provider-pass-errors.test.cjs` 在 Chromium / WebKit、五种语言、宽/窄窗口验证规则编辑、保存、取消、排序和输入校验。
 - Fork 安装、独立通道和签名：`internal/update/fork_test.go` / `fork_channel_test.go`。
 
 验证结论以对应提交的 Actions 运行结果为准；构建工作流不会因为只创建了标签就绕过验证或发布不完整产物。

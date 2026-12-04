@@ -44,7 +44,7 @@ const CHEAPER = {
   model: "a/small",
 };
 
-function serve(lang, posts) {
+function serve(lang, posts, firstDraft = FIRST) {
   const state = { agents: [{ id: "claude", name: "Claude Code", path: "/test/claude", fields: [] }], profiles: [], settings: { lang, theme: "light" } };
   let saved = null, drafting = null;
   const groups = () => ({ models, pools: [], deciders: [], found: true, links: {}, from: {},
@@ -79,7 +79,7 @@ function serve(lang, posts) {
       if (drafting === b) drafting = null;
       (posts.landed ||= []).push(b);
       if (b.text === "fail") return json({ error: "the model's group was refused 3 times" }, 500);
-      return json(b.before ? CHEAPER : FIRST);
+      return json(b.before ? CHEAPER : firstDraft);
     }
     if (url.pathname === "/api/groups/save") {
       const b = body();
@@ -95,7 +95,7 @@ function serve(lang, posts) {
   };
 }
 
-async function open(t, engine, lang, width) {
+async function open(t, engine, lang, width, firstDraft = FIRST) {
   const errors = [], posts = [];
   const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
   const page = await (await browser.newContext({ viewport: { width, height: 1200 } })).newPage();
@@ -109,7 +109,7 @@ async function open(t, engine, lang, width) {
   page.setDefaultTimeout(5000);
   page.setDefaultNavigationTimeout(60000);
   page.on("pageerror", (e) => { if (!/^ResizeObserver loop/.test(e.message)) errors.push(e.stack || e.message); });
-  await page.route("**/*", serve(lang, posts));
+  await page.route("**/*", serve(lang, posts, firstDraft));
   await page.goto("http://magpie.test/?view=groups");
   await page.locator(".rt-groups > .rt-group").first().waitFor();
   const say = (k, v) => page.evaluate(([k, v]) => t(k, v), [k, v || {}]);
@@ -278,4 +278,33 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     assert.equal(posts[0][1].lang, "zh");
     assert.deepEqual(errors, []);
   });
+}
+
+for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
+  for (const lang of LANGS) for (const pick of ["a/big", ""]) {
+    test(`${engine} ${lang}: a strict smart draft shows its actual unmatched destination and saves it`, async (t) => {
+      const first = { group: { id: "mine", name: "Strict routes", members: ["a/small", "a/big"], routing: "rules", pick,
+        rules: pick ? [{ use: "a/small", compact: true }] : [] }, summary: "Rules choose a destination; unmatched requests have their own policy.", roles: {}, unmet: [], tries: 1, model: "a/small" };
+      const { page, errors, posts, say } = await open(t, engine, lang, 420, first);
+      await page.locator(".rt-gsmartbtn").click();
+      const box = page.locator(".rt-gsmart"), text = box.locator(".rt-gsmart-text");
+      await text.fill("strict destinations without fallback");
+      await text.press(process.platform === "darwin" && engine === "webkit" ? "Meta+Enter" : "Control+Enter");
+      const flow = box.locator(".rt-gf");
+      await flow.waitFor();
+      const rest = flow.locator('.rt-gf-rows > li[data-k="rest"]');
+      await rest.waitFor();
+      const expected = pick ? "Big" : await say("Reject request");
+      assert((await rest.textContent()).includes(expected), "the flow shows the chosen destination, not all models");
+      assert.equal(await flow.locator(".rt-gf-rows > li").count(), pick ? 2 : 1);
+      assert.equal(posts.filter((p) => p[0] === "save").length, 0);
+      await box.getByRole("button", { name: await say("Allow and create"), exact: true }).click();
+      await box.waitFor({ state: "detached" });
+      const saved = posts.filter((p) => p[0] === "save").at(-1)[1];
+      assert.equal(saved.routing, "rules");
+      assert.equal(saved.pick, pick);
+      assert.deepEqual(saved.rules, first.group.rules);
+      assert.deepEqual(errors, []);
+    });
+  }
 }

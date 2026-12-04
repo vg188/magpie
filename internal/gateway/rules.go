@@ -35,6 +35,8 @@ type RuleHit struct {
 	// order: they go next, before Then
 	More []string `json:"more,omitempty"`
 	Only bool     `json:"only,omitempty"` // Uses are the complete candidate list
+	Default bool  `json:"default,omitempty"` // RuleMode's unmatched destination, not a failed rule's fallback
+	Mode string `json:"mode,omitempty"` // RuleMode keeps routing separate from provider retry policies
 	When []string `json:"when,omitempty"`
 	Held bool     `json:"held,omitempty"` // decided when the turn began
 	// Waits: the turn began before magpie saw it (or its rule was changed
@@ -331,6 +333,12 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 	turnRules.Lock()
 	tr, had := turnRules.m[key]
 	turnRules.Unlock()
+	if g.Routing == provider.RuleMode {
+		// Each request follows its rules, not a previous member's warm cache
+		// or an automatic within-turn promotion. The classifier still uses
+		// the official matching path below.
+		had, within = false, false
+	}
 	if had && now.Sub(tr.at) > stickKeep {
 		had = false
 	}
@@ -342,6 +350,17 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 	}
 	hit := &RuleHit{Turn: turn, Tokens: q.Tokens, Images: q.Images, Effort: q.Effort, Folder: q.Folder, Bare: len(g.Rules) == 0}
 	defer func() {
+		if g.Routing == provider.RuleMode {
+			hit.Only, hit.Mode = true, provider.RuleMode
+			if hit.Use == "" {
+				hit.Use, hit.Default = g.Pick, true
+			}
+			if hit.N > 0 && hit.N <= len(g.Rules) {
+				hit.UseEffort = g.Rules[hit.N-1].UseEffort
+			}
+			hit.Then = nil
+			return
+		}
 		// whatever put a member first, the rules after it that match too
 		// say who comes next
 		if hit != nil && hit.Use != "" && hit.N >= 1 {
@@ -358,7 +377,7 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 	if hit.Effort == "" && q.Thinking {
 		hit.Effort = "on"
 	}
-	if slices.ContainsFunc(g.Rules, func(r provider.Rule) bool { return r.Compact }) && compacting(req) {
+	if slices.ContainsFunc(g.Rules, func(r provider.Rule) bool { return r.Compact }) && (compacting(req) || g.Routing == provider.RuleMode && req.compact) {
 		// the agent summarizing its conversation: the first rule it matches,
 		// on its own — not the turn's decision, so the requests after it go
 		// on as the turn would. The request is as long as the conversation:
@@ -372,7 +391,7 @@ func ruleFor(key string, g provider.Group, ms []provider.Member, req *Request, a
 			// of the models the rule names, those that take it, in order
 			var fit []string
 			for _, u := range r.Uses() {
-				if c := ctx[u]; !r.Only && c > 0 && c < q.Tokens {
+				if c := ctx[u]; g.Routing != provider.RuleMode && !r.Only && c > 0 && c < q.Tokens {
 					hit.Small = append(hit.Small, u)
 					continue
 				}
@@ -1250,7 +1269,7 @@ func (s *Server) nestedRules(at string, req *Request, agent string, ask classifi
 		if h != nil && h.Pick != "" && picked == "" {
 			picked = h.Pick
 		}
-		if h == nil || h.Use == "" {
+		if h == nil || h.Use == "" && !h.Only {
 			continue
 		}
 		cands, pl = ruleOver(h, subMs, cands, pl, aff, lead.Groups()[:depth+1])

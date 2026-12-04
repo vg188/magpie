@@ -1588,3 +1588,9 @@ button.rt-gal-sub[aria-expanded="true"] svg { transform: rotate(90deg); }
 /* the share sheet's words: the window's own font, across the field */
 .rt-gshare input:not([type]), .rt-gshare textarea { width: 100%; box-sizing: border-box; }
 .rt-gshare textarea { font: inherit; resize: vertical; }
+
+/* The rule-mode unmatched destination uses the existing menu and tokens. */
+.rt-unmatched { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.rt-unmatched[hidden] { display: none; }
+.rt-unmatched .proto { max-width: 100%; }
+.rt-unmatched .hint { flex-basis: 100%; }

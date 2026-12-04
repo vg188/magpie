@@ -99,6 +99,8 @@ func TestKeyRoutedCases(t *testing.T) {
 		{"smart", provider.Ordered, ""},
 		{provider.Rotate, "", provider.Rotate},
 		{provider.Rotate, provider.Manual, provider.Manual},
+		{provider.Rotate, provider.RuleMode, provider.RuleMode},
+		{access.RoutingSmart, provider.RuleMode, provider.RuleMode},
 		{"acme/sticky", provider.LeastUsed, "acme/sticky"},
 	} {
 		if got := keyRouted(access.Identity{Routing: c.key}, provider.Group{Routing: c.group}).Routing; got != c.want {

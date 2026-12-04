@@ -51,6 +51,8 @@ const groupUsage = `usage:
                                           first image of the message made small, 384 px, sent to its provider;
                                           classify-image=no, the default, tells it how many there are),
                                           pick=<model> (routing=manual, every request to that one of its models),
+                                          unmatched=<model|reject> (routing=rules: first matching rule selects its
+                                          members; otherwise this model, or reject when unset; no group-wide fallback),
                                           review=<model> (the member that checks the others' final answers before
                                           the agent has them, and answers again one it finds wrong; those answers
                                           don't stream; none turns it off),
@@ -199,6 +201,7 @@ var routingNames = []struct {
 	{provider.FreeCheapest, "free-cheap", []string{"free-cheapest", "free-then-cheapest", "free-then-cheap"}},
 	{provider.SmallFirst, "fit", []string{"small-first", "smallest-first", "small-context-first", "context"}},
 	{provider.Manual, "manual", []string{"pick", "picked", "pinned"}},
+	{provider.RuleMode, "rules", []string{"rule", "rule-mode"}},
 }
 
 var staysNames = []struct {
@@ -676,6 +679,13 @@ func applyGroupPairs(g *provider.Group, pairs []string, resolve func(string) (st
 				}
 				g.SetMemberWeight(id, n)
 			}
+		case "unmatched":
+			switch strings.ToLower(strings.TrimSpace(v)) {
+			case "", "reject":
+				g.Pick = ""
+			default:
+				g.Pick, err = pickMember(g.Members, v)
+			}
 		case "pick", "use":
 			// the one member a manual group sends to (#317): routing is
 			// manual then
@@ -691,7 +701,7 @@ func applyGroupPairs(g *provider.Group, pairs []string, resolve func(string) (st
 				g.Review, err = pickMember(g.Members, v)
 			}
 		default:
-			return fmt.Errorf("unknown field %q (fields: name, note, models, models+, models-, routing, pick, review, stays, context, levels, family, effort, classifier, intent-sure, classify-prompt, classify-image, fast, weight, listed; magpie group help)", k)
+			return fmt.Errorf("unknown field %q (fields: name, note, models, models+, models-, routing, pick, unmatched, review, stays, context, levels, family, effort, classifier, intent-sure, classify-prompt, classify-image, fast, weight, listed; magpie group help)", k)
 		}
 		if err != nil {
 			return err

@@ -313,6 +313,7 @@ jobs:
             ) ;;
             routing) files=(
               internal/gui/tests/group-exclusive.test.cjs
+              internal/gui/tests/group-smart-create.test.cjs
               internal/gui/tests/routing-rule-ops.test.cjs
               internal/gui/tests/group-compact.test.cjs
               internal/gui/tests/group-context.test.cjs
@@ -323,7 +324,17 @@ jobs:
               internal/gui/tests/routing-rules-line.test.cjs
               internal/gui/tests/menu-input-scroll.test.cjs
             ) ;;
-            upstream) files=(internal/gui/tests/library-chosen-agents.test.cjs)
+            upstream) files=(
+              internal/gui/tests/library-chosen-agents.test.cjs
+              internal/gui/tests/agent-suffix.test.cjs
+              internal/gui/tests/key-name-mask.test.cjs
+              internal/gui/tests/provider-first.test.cjs
+              internal/gui/tests/sidebar-edge-fade.test.cjs
+              internal/gui/tests/panel-artifacts-hide.test.cjs
+              internal/gui/tests/panel-artifacts.test.cjs
+              internal/gui/tests/panel-usage.test.cjs
+              internal/gui/tests/sessions-said.test.cjs
+            )
             if [[ "$UI_ONLY" != true ]]; then files+=(
               internal/gui/tests/agy-unleveled.test.cjs
               internal/gui/tests/codex-model-order.test.cjs

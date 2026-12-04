@@ -3669,9 +3669,18 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		return g.Ruled() || slices.ContainsFunc(m.Via, provider.Group.Ruled)
 	}) {
 		if req, err := parse(from, body); err == nil {
+			req.compact = unaryCompact(r) || compactionTriggerIn(body)
 			ruleReq, ruleAt, words = req, ruleKey(g, r.Header, req), firstWords(req)
 			ruleReq.subagent = subOf(r.Header) != "" ||
 				(agent == "codex" || fromCodex(r.Header)) && usage.PurposeOf(call.Kind) == "kind:collab_spawn"
+		} else if g.Routing == provider.RuleMode || slices.ContainsFunc(ms, func(m provider.Member) bool {
+			return slices.ContainsFunc(m.Via, func(g provider.Group) bool { return g.Routing == provider.RuleMode })
+		}) {
+			// An unreadable request cannot bypass strict rule selection.
+			call.Status, call.Error = http.StatusBadRequest, err.Error()
+			writeError(w, from, call.Status, call.Error)
+			turnedAway()
+			return
 		}
 	}
 	if ruleReq != nil && g.Ruled() {
@@ -4086,7 +4095,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		}
 		cands, pl, leadAccount = leadFirst(leadScope, parent, cands, pl)
 	}
-	if hit != nil && hit.Use != "" {
+	if hit != nil && (hit.Use != "" || hit.Only) {
 		// the rule's member first, over whoever answered last, as a turn
 		// begins; within it, whoever answered last stays while it is of
 		// the rule's member, the member's others behind it (#1946)
@@ -4110,12 +4119,21 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 	}
 	if len(cands) == 0 {
 		call.Status, call.Error = http.StatusServiceUnavailable, "none of the exclusive rule's members is available"
+		if hit != nil && hit.Default && hit.Use == "" || slices.ContainsFunc(nested, func(n NestedRule) bool {
+			return n.Rule != nil && n.Rule.Default && n.Rule.Use == ""
+		}) {
+			call.Error = "no routing rule matched and no unmatched destination is set"
+		}
 		writeError(w, from, call.Status, call.Error)
 		turnedAway()
 		return
 	}
 	ruleOnly := hit != nil && hit.Only
+	ruleMode := hit != nil && hit.Mode == provider.RuleMode
 	for _, n := range nested {
+		if n.Rule != nil && n.Rule.Mode == provider.RuleMode {
+			ruleMode = true
+		}
 		if n.Rule != nil && n.Rule.Only {
 			// These members use the nested group's own IDs; a deeper
 			// group ID need not be an ID in the outer group's flat list.
@@ -4394,8 +4412,10 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 		patienceFallback = waitsOf(p.Patience, singlePatience)
 	}
 	patience = maxWaits(cands, patienceFallback)
-	if patienceSpared(r) {
-		patience = 0 // a classifier with another after it (askChat)
+	if patienceSpared(r) || ruleMode {
+		// Rule mode leaves retry budgets to the provider, not a second
+		// group-wide patience round after its error policy has finished.
+		patience = 0
 	}
 	var busyNow []busyTry  // the members of this round that failed so
 	rounds := 0            // the rounds they were asked again in

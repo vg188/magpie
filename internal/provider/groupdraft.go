@@ -67,6 +67,7 @@ type DraftAnswer struct {
 	Summary    string            `json:"summary"`
 	Members    []string          `json:"members"`
 	Routing    string            `json:"routing,omitempty"`
+	Pick       string            `json:"pick,omitempty"`
 	Weights    map[string]int    `json:"weights,omitempty"`
 	Rules      []Rule            `json:"rules,omitempty"`
 	Classifier string            `json:"classifier,omitempty"`
@@ -128,7 +129,7 @@ func cutDraftModels(ms []rated, text string) []rated {
 const draftSystem = `You make a routing group for magpie, a local LLM gateway. An agent (Claude Code, Codex, …) picks the group as if it were one model; magpie sends each request to one of the group's members.
 
 How a group routes:
-- "members": the models, in order. The first is the default; when one fails (rate limit, quota used up, error) the next is asked, so the agent never sees the error.
+- "members": the models, in order. Except in "rules" mode, the first is the default; when one fails (rate limit, quota used up, error) the next is asked, so the agent never sees the error.
 - "routing" picks the order members are tried in for each request:
   "" (smart, the default: the account whose quota resets soonest first, then fall back),
   "order" (the first always, the next only when it fails),
@@ -140,6 +141,7 @@ How a group routes:
   "free" (free quota first),
   "expiring" (free quota that expires soonest first),
   "fit" (the member with the smallest context window that holds the request).
+- "routing": "rules" is strict rule routing: the first matching rule selects only its "use" and explicit "more" members. No later rule or other group member takes over. "pick" is the member for unmatched requests; "pick": "" rejects them. Keep an existing pick when changing a draft unless the user asks otherwise. Choose this mode when the user wants fixed destinations without fallback. Provider error policies, not group routing, control retries.
 - "rules" send matching requests to a member first, before the group's order; the first rule that matches decides. Each rule has "use" (a member), optional "more" (further members to try, in order), and conditions, all of which must hold:
   "intent": a short description of the kind of user message ("a quick question", "writing or fixing tests"); a small "classifier" model judges each turn's first message. Intents need "classifier".
   "compact": true for the agent compacting its conversation (summarising it).
@@ -157,7 +159,7 @@ Rules of the answer:
 - Keep it as simple as the ask allows: no rule the user did not ask for, fewest members that do it, but give a fallback from another provider when the user wants it never to stop.
 - When the user names a vendor or model they don't have, leave it out and say so in "unmet".
 - Answer with one JSON object and nothing else:
-{"name": "short group name", "id": "the name in 1-3 lowercase English words joined by -", "summary": "how it routes, one or two plain sentences", "members": [...], "routing": "...", "weights": {...}, "rules": [...], "classifier": "...", "roles": {"<member>": "what it is for, 2-6 words"}, "unmet": ["..."]}
+{"name": "short group name", "id": "the name in 1-3 lowercase English words joined by -", "summary": "how it routes, one or two plain sentences", "members": [...], "routing": "...", "pick": "...", "weights": {...}, "rules": [...], "classifier": "...", "roles": {"<member>": "what it is for, 2-6 words"}, "unmet": ["..."]}
 Write name, summary, roles and unmet in the user's language.`
 
 // draftLangs are the languages the GUI speaks, by the name a model knows.
@@ -244,7 +246,7 @@ func draftUser(ask DraftAsk, ms []rated, groups []Group) string {
 
 // draftOf is g as the model answers a group, for a change to it.
 func draftOf(g Group) DraftAnswer {
-	return DraftAnswer{Name: g.Name, ID: g.ID, Members: g.Members, Routing: g.Routing, Weights: g.Weights, Rules: g.Rules, Classifier: g.Classifier}
+	return DraftAnswer{Name: g.Name, ID: g.ID, Members: g.Members, Routing: g.Routing, Pick: g.Pick, Weights: g.Weights, Rules: g.Rules, Classifier: g.Classifier}
 }
 
 // readDraftAnswer is the JSON object in a model's answer: fenced or not,
@@ -277,7 +279,7 @@ func groupOfDraft(a DraftAnswer, ask DraftAsk, known map[string]bool, groups []G
 			unknown = append(unknown, id)
 		}
 	}
-	g := Group{Name: strings.TrimSpace(a.Name), Routing: strings.TrimSpace(a.Routing), Classifier: clean(a.Classifier)}
+	g := Group{Name: strings.TrimSpace(a.Name), Routing: strings.TrimSpace(a.Routing), Pick: clean(a.Pick), Classifier: clean(a.Classifier)}
 	for _, m := range a.Members {
 		m = clean(m)
 		check(m)
@@ -295,6 +297,7 @@ func groupOfDraft(a DraftAnswer, ask DraftAsk, known map[string]bool, groups []G
 		}
 		g.Rules = append(g.Rules, r)
 	}
+	check(g.Pick)
 	check(g.Classifier)
 	if len(unknown) > 0 {
 		return Group{}, fmt.Errorf("these are not ids from the list: %s", strings.Join(unknown, ", "))

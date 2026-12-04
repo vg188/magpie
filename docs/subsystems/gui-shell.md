@@ -1,5 +1,28 @@
 # GUI app shell
 
+## Rule routing editor (vg188 fork)
+
+The Routing groups editor adds Rule mode alongside the existing routing choices.
+Its Unmatched requests picker selects `Group.Pick` from group members or chooses
+Reject request (empty pick). New mode choices show an initial eligible member;
+only Save persists it, and API/CLI groups with no pick reject unmatched requests.
+The card shows the saved destination. Rules display as exclusive in this mode,
+without rewriting their stored `only` flags, and the per-rule fallback toggle is
+not offered. Switching back restores the prior mode's semantics. The Smart
+create flow shows the actual unmatched destination or rejection, not a fallback
+through all models, and saves the draft's pick only after user confirmation.
+
+Implementation is in
+[`routing/client.js`](../../internal/gui/assets/plugins/routing/client.js),
+[`routing.css`](../../internal/gui/assets/plugins/routing/routing.css) and the
+plugin's own translations. The owning runtime boundary is
+[Gateway routing](gateway-routing.md#rule-routing-mode-vg188-fork); provider
+errors remain independently configured. The existing
+[`group-exclusive.test.cjs`](../../internal/gui/tests/group-exclusive.test.cjs)
+and [`group-smart-create.test.cjs`](../../internal/gui/tests/group-smart-create.test.cjs)
+exercise mode changes, draft-only edits, reject/default persistence and flow
+accuracy in the cloud's Chromium/WebKit jobs.
+
 ## Provider retry editor (vg188 fork)
 
 The provider editor offers a third Errors choice, Custom strategy, for the same API-key providers as Pass through. [`passerrors.js`](../../internal/gui/assets/passerrors.js) loads [`retryrules.js`](../../internal/gui/assets/retryrules.js) only for that mode. Rule edits stay in the provider draft until Save; the provider JSON/save API exposes and preserves `errorMode` and `retryPolicy`. See [custom retry policies](../custom-retry-policy.md) for matching, validation, compatibility and cloud verification.

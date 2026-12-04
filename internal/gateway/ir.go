@@ -187,6 +187,9 @@ type Tool struct {
 
 // Request is a call to a model, whichever API it arrived in.
 type Request struct {
+	// compact marks an explicit Responses compaction request for RuleMode.
+	// Other modes keep their existing prompt-based rule matching.
+	compact bool
 	// clientCache is non-nil only for a request read with its client's
 	// marks: the Claude bridge's explicit opt-in, and a Messages ask
 	// translated to an Anthropic upstream (parseTranslated, #4571).

@@ -7,6 +7,7 @@ package tui
 // terminal; the rules are typed as magpie group rule add takes them.
 
 import (
+	"cmp"
 	"fmt"
 	"slices"
 	"strings"
@@ -68,7 +69,7 @@ func (m model) listedMembers(g provider.Group) ([]string, int) {
 	return on, len(g.Members) - len(on)
 }
 
-var routings = []string{"", provider.Ordered, provider.Rotate, provider.LeastUsed, provider.Pace, provider.Weighted, provider.FreeFirst, provider.Fastest, provider.Cheapest, provider.Drain, provider.PaceDrain, provider.FreeExpiring, provider.FreeCheapest, provider.SmallFirst, provider.Manual}
+var routings = []string{"", provider.Ordered, provider.Rotate, provider.LeastUsed, provider.Pace, provider.Weighted, provider.FreeFirst, provider.Fastest, provider.Cheapest, provider.Drain, provider.PaceDrain, provider.FreeExpiring, provider.FreeCheapest, provider.SmallFirst, provider.Manual, provider.RuleMode}
 
 func routingName(v string) string {
 	switch v {
@@ -100,6 +101,8 @@ func routingName(v string) string {
 		return tr("small context first")
 	case provider.Manual:
 		return tr("manual")
+	case provider.RuleMode:
+		return tr("rule mode")
 	}
 	return tr("smart")
 }
@@ -108,6 +111,9 @@ func routingName(v string) string {
 func groupRouting(g provider.Group) string {
 	if g.Routing == provider.Manual {
 		return tr("manual") + " → " + g.Picked()
+	}
+	if g.Routing == provider.RuleMode {
+		return tr("rule mode") + " · " + tr("unmatched requests") + " → " + cmp.Or(g.Pick, tr("reject request"))
 	}
 	return routingName(g.Routing)
 }
@@ -502,6 +508,19 @@ func (m model) updateGroup(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				return saveGroup(g.ID, func(g *provider.Group) error { g.Family = v; return nil }, trf("%s family %s", g.Name, dash(v)))
 			}})
 		m.back = modeGroup
+	case "U":
+		if g.Routing != provider.RuleMode || onRule || n == 0 {
+			return m, nil
+		}
+		id := g.Members[m.gsel]
+		return m, saveGroup(g.ID, func(g *provider.Group) error {
+			if g.Pick == id {
+				g.Pick = ""
+			} else {
+				g.Pick = id
+			}
+			return nil
+		}, tr("unmatched requests"))
 	case "N":
 		in := newInput(tr("your own word on it, e.g. office key only"))
 		in.SetValue(g.Note)
@@ -704,7 +723,11 @@ func (m model) viewGroup() string {
 		b.WriteString(pad + "  " + sText.Render(trunc(g.Note, max(m.w-8, 10))) + "\n")
 	}
 	b.WriteString("\n")
-	b.WriteString(pad + "  " + sFaint.Render(tr("models · the first that can take a request gets it")) + "\n")
+	modelsHint := tr("models · the first that can take a request gets it")
+	if g.Routing == provider.RuleMode {
+		modelsHint = tr("models · only the rule or unmatched destination selects them")
+	}
+	b.WriteString(pad + "  " + sFaint.Render(modelsHint) + "\n")
 	hits := provider.PatternHits(g)
 	memFrom, memTo, ruleFrom, ruleTo := groupWindow(len(g.Members), len(g.Rules), m.gsel, m.groupRows(g, len(hits)))
 	for i := memFrom; i < memTo; i++ {
@@ -740,7 +763,11 @@ func (m model) viewGroup() string {
 			b.WriteString(pad + "     " + sText.Render(h.Pattern) + n + "\n")
 		}
 	}
-	b.WriteString("\n" + pad + "  " + sFaint.Render(tr("rules · as a turn begins, the first that matches sends it to its model first; a pause leaves its model out while it holds")) + "\n")
+	rulesHint := tr("rules · as a turn begins, the first that matches sends it to its model first; a pause leaves its model out while it holds")
+	if g.Routing == provider.RuleMode {
+		rulesHint = tr("rules · each request follows the first match; no other group members take over")
+	}
+	b.WriteString("\n" + pad + "  " + sFaint.Render(rulesHint) + "\n")
 	if len(g.Rules) == 0 {
 		b.WriteString(pad + "  " + sMuted.Render(tr("none · n adds one")) + "\n")
 	}
@@ -758,7 +785,7 @@ func (m model) viewGroup() string {
 		if r.UseEffort != "" {
 			use += sMuted.Render(" "+tr("at")+" ") + sText.Render(r.UseEffort)
 		}
-		if r.Only {
+		if r.Only || g.Routing == provider.RuleMode && !r.Pause {
 			use += sMuted.Render(" (" + tr("only these members") + ")")
 		}
 		b.WriteString(pad + marker + sFaint.Render(fmt.Sprintf("%d  ", i+1)) + sMuted.Render(strings.Join(r.Conditions(), " · ")+arrow) + use + "\n")

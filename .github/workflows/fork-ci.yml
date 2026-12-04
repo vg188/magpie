@@ -257,7 +257,7 @@ jobs:
   ui:
     if: ${{ !inputs.format_only }}
     name: Pages (${{ matrix.browser }}, ${{ matrix.suite }})
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 50
     strategy:
       fail-fast: false
@@ -283,7 +283,7 @@ jobs:
         timeout-minutes: 15
         run: |
           npm install --prefix .github/ui-preview --ignore-scripts --no-audit --no-fund
-          .github/ui-preview/node_modules/.bin/playwright install --with-deps chromium webkit
+          .github/ui-preview/node_modules/.bin/playwright install --with-deps "$BROWSER"
       - name: Real-page editor regressions (all five languages, wide and narrow)
         timeout-minutes: 30
         env:
@@ -303,6 +303,7 @@ jobs:
             ) ;;
             routing) files=(
               internal/gui/tests/group-exclusive.test.cjs
+              internal/gui/tests/routing-rule-ops.test.cjs
               internal/gui/tests/group-compact.test.cjs
               internal/gui/tests/group-context.test.cjs
               internal/gui/tests/group-defaults.test.cjs

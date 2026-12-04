@@ -81,8 +81,10 @@ the existing idle restart path.
 ## Verification
 
 Source Actions remain disabled; the publisher's [Verify application source](https://github.com/vg188/magpie-releases/blob/main/.github/workflows/verify-source.yml) calls `Fork CI` for an exact source SHA without signing, publishing or updating feeds. `format_only` returns a cloud gofmt patch and static guards without compiling. The manual `ui_only` input runs static checks and the provider-policy, routing, update and Library browser suites without compiling backend tests. Publication leaves both false and requires every backend and browser check, including configurable routing and retry regressions.
-Page suites run on separate workers and each runs one browser test file at
-a time; the source commit is still the publisher's exact `source_ref`.
+Page suites run on separate Ubuntu 24.04 workers and install only their
+matrix browser, using the pinned Playwright dependency table rather than a
+moving Ubuntu image. Each runs one browser test file at a time; the source
+commit is still the publisher's exact `source_ref`.
 
 `TestForkBuild*` in
 [`fork_channel_test.go`](../../internal/update/fork_channel_test.go) checks

@@ -34,7 +34,7 @@ type RuleHit struct {
 	// More: the members the rule names after Use (provider.Rule.More), in
 	// order: they go next, before Then
 	More []string `json:"more,omitempty"`
-	Only bool `json:"only,omitempty"` // Uses are the complete candidate list
+	Only bool     `json:"only,omitempty"` // Uses are the complete candidate list
 	When []string `json:"when,omitempty"`
 	Held bool     `json:"held,omitempty"` // decided when the turn began
 	// Waits: the turn began before magpie saw it (or its rule was changed

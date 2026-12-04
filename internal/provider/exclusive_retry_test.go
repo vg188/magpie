@@ -43,7 +43,11 @@ func TestCustomRetryUntilCancellationKeepsDisabledRules(t *testing.T) {
 	p := DefaultRetryPolicy()
 	p.UntilCanceled = true
 	p.Rules[0].Enabled, p.Rules[0].DelayMS = false, 0
-	if err := p.Validate(); err != nil { t.Fatalf("dormant zero-delay rule blocked continuous retries: %v", err) }
+	if err := p.Validate(); err != nil {
+		t.Fatalf("dormant zero-delay rule blocked continuous retries: %v", err)
+	}
 	p.Rules[0].Enabled = true
-	if err := p.Validate(); err == nil { t.Fatal("enabled continuous rule accepted a zero-delay loop") }
+	if err := p.Validate(); err == nil {
+		t.Fatal("enabled continuous rule accepted a zero-delay loop")
+	}
 }

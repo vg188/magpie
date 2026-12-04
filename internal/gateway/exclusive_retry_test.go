@@ -48,7 +48,7 @@ func exclusiveProvider(t *testing.T, id string, proto provider.Protocol, u *excl
 	case provider.Responses:
 		p.Responses = up.URL
 	default:
-		p.Chat = up.URL+"/v1"
+		p.Chat = up.URL + "/v1"
 	}
 	if err := provider.Save(p); err != nil {
 		t.Fatal(err)
@@ -203,7 +203,7 @@ func TestCustomRetryHTTP200ConnectionLossBeforeContent(t *testing.T) {
 			`event: response.completed`+"\n"+`data: {"type":"response.completed","response":{"id":"ok","object":"response","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"hello"}]}]}}`))
 	}))
 	t.Cleanup(up.Close)
-	if err := provider.Save(provider.Provider{ID: "a", Name: "A", Key: "k", Responses: up.URL+"/v1", Models: []string{"m"}}); err != nil {
+	if err := provider.Save(provider.Provider{ID: "a", Name: "A", Key: "k", Responses: up.URL + "/v1", Models: []string{"m"}}); err != nil {
 		t.Fatal(err)
 	}
 	b := &exclusiveUpstream{replies: []reply{{200, "", chatOK}}}
@@ -274,7 +274,7 @@ func TestCustomRetryUntilCancellationStopsInPause(t *testing.T) {
 	cancel()
 	select {
 	case <-done:
-	case <-time.After(30*time.Second):
+	case <-time.After(30 * time.Second):
 		t.Fatal("canceled continuing retry kept waiting")
 	}
 	r := lastRoute(s)
@@ -305,8 +305,12 @@ func TestCustomRetryExclusiveAlternativesAndLegacyDefaults(t *testing.T) {
 			exclusiveProvider(t, "b", provider.Chat, b)
 			exclusiveProvider(t, "c", provider.Chat, c)
 			r := provider.Rule{Use: "a/m", Only: only, Where: []provider.Cond{{Field: "tokens", Op: "gte", Value: "0"}}}
-			if only { r.More = []string{"b/m"} }
-			if err := provider.SaveGroup(provider.Group{ID: "g", Name: "G", Members: []string{"a/m", "b/m", "c/m"}, Routing: provider.Ordered, Rules: []provider.Rule{r}}); err != nil { t.Fatal(err) }
+			if only {
+				r.More = []string{"b/m"}
+			}
+			if err := provider.SaveGroup(provider.Group{ID: "g", Name: "G", Members: []string{"a/m", "b/m", "c/m"}, Routing: provider.Ordered, Rules: []provider.Rule{r}}); err != nil {
+				t.Fatal(err)
+			}
 			customPolicyOn(t, "a", testCustomPolicy(503, 0, "fallback"))
 			if code, body := postAs(t, New(), "", exclusiveNormal); code != 200 || a.n.Load() != 1 || b.n.Load() != 1 || c.n.Load() != 0 {
 				t.Fatalf("listed alternatives or legacy fallback changed: %d %s (a %d b %d c %d)", code, body, a.n.Load(), b.n.Load(), c.n.Load())
@@ -324,12 +328,19 @@ func TestCustomRetryExclusiveCompactionRejectsCacheSubstitution(t *testing.T) {
 		provider.Rule{Use: "b/big", Intent: provider.IntentHard},
 		provider.Rule{Use: "a/small", Intent: provider.IntentEasy},
 	)
-	if err := settings.Save(settings.Settings{ModelPrices: map[string]settings.ModelPrice{"b/big": price(3, 15, 0.3, 3.75), "a/small": price(1, 5, 0.1, 1.25)}}); err != nil { t.Fatal(err) }
+	if err := settings.Save(settings.Settings{ModelPrices: map[string]settings.ModelPrice{"b/big": price(3, 15, 0.3, 3.75), "a/small": price(1, 5, 0.1, 1.25)}}); err != nil {
+		t.Fatal(err)
+	}
 	cls.set("1", 0)
 	first := "the parser deadlocks under load, find out why"
-	if out, r := postOK(t, s, "cc", chat(first, nil, 0, "")); !strings.Contains(out, "from kb") || r.Rule.Use != "b/big" { t.Fatalf("initial turn: %s %+v", out, r.Rule) }
+	if out, r := postOK(t, s, "cc", chat(first, nil, 0, "")); !strings.Contains(out, "from kb") || r.Rule.Use != "b/big" {
+		t.Fatalf("initial turn: %s %+v", out, r.Rule)
+	}
 	turnRules.Lock()
-	for k, tr := range turnRules.m { tr.input, tr.size = 50_000, 50_000; turnRules.m[k] = tr }
+	for k, tr := range turnRules.m {
+		tr.input, tr.size = 50_000, 50_000
+		turnRules.m[k] = tr
+	}
 	turnRules.Unlock()
 	now = now.Add(30 * time.Second)
 	body := `{"model":"group/r","messages":[{"role":"system","content":"You are a helpful AI assistant tasked with summarizing conversations."},{"role":"user","content":` + quote(first) + `},{"role":"assistant","content":"done"},{"role":"user","content":"Your task is to create a detailed summary of the conversation so far, paying close attention to the user's explicit requests."}]}`
@@ -343,7 +354,9 @@ func TestCustomRetryExclusiveEasyTurnRejectsCacheSubstitution(t *testing.T) {
 	s, cls, _, wait := smartRuled(t, "")
 	g, _, _ := provider.FindGroup("group/r")
 	g.Rules[1].Only = true
-	if err := provider.SaveGroup(g); err != nil { t.Fatal(err) }
+	if err := provider.SaveGroup(g); err != nil {
+		t.Fatal(err)
+	}
 	cls.set("1", 0)
 	first := "the parser deadlocks under load, find out why"
 	postOK(t, s, "cc", chat(first, nil, 0, ""))
@@ -363,10 +376,14 @@ func TestCustomRetryExclusiveOutgrownAndAutomaticSteps(t *testing.T) {
 	}
 	g.Rules = []provider.Rule{{Use: "b/big", Intent: provider.IntentHard}, {Use: "a/small", Intent: provider.IntentEasy, Only: true}}
 	tr := turnRule{n: 2, use: "a/small", intent: provider.IntentEasy}
-	if i := stepRule(g, tr, provider.RuleRequest{Intent: provider.IntentEasy}); i != -1 { t.Fatalf("exclusive easy rule allowed an automatic step to %d", i) }
+	if i := stepRule(g, tr, provider.RuleRequest{Intent: provider.IntentEasy}); i != -1 {
+		t.Fatalf("exclusive easy rule allowed an automatic step to %d", i)
+	}
 	g.Rules[0].Only, g.Rules[1].Only = true, false
 	tr.n, tr.use, tr.intent = 1, "b/big", provider.IntentHard
-	if i := downRule(g, tr, provider.RuleRequest{Intent: provider.IntentHard}); i != -1 { t.Fatalf("exclusive hard rule allowed an automatic step to %d", i) }
+	if i := downRule(g, tr, provider.RuleRequest{Intent: provider.IntentHard}); i != -1 {
+		t.Fatalf("exclusive hard rule allowed an automatic step to %d", i)
+	}
 }
 
 func TestCustomRetryExclusiveOversizedCompactionNeverUsesAnotherModel(t *testing.T) {
@@ -377,8 +394,12 @@ func TestCustomRetryExclusiveOversizedCompactionNeverUsesAnotherModel(t *testing
 	exclusiveProvider(t, "b", provider.Chat, b)
 	pa, _ := provider.Find("a")
 	pb, _ := provider.Find("b")
-	if err := catalog.SaveLive("a", pa.Chat, []catalog.Model{{ID: "m", Context: 1_000_000}}); err != nil { t.Fatal(err) }
-	if err := catalog.SaveLive("b", pb.Chat, []catalog.Model{{ID: "m", Context: 10}}); err != nil { t.Fatal(err) }
+	if err := catalog.SaveLive("a", pa.Chat, []catalog.Model{{ID: "m", Context: 1_000_000}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := catalog.SaveLive("b", pb.Chat, []catalog.Model{{ID: "m", Context: 10}}); err != nil {
+		t.Fatal(err)
+	}
 	exclusiveGroup(t, exclusiveRules())
 	customPolicyOn(t, "b", testCustomPolicy(400, 0, "pass"))
 	if code, body := postAs(t, New(), "", exclusiveCompact); code < 400 || a.n.Load() != 0 {
@@ -389,7 +410,9 @@ func TestCustomRetryExclusiveOversizedCompactionNeverUsesAnotherModel(t *testing
 func TestCustomRetryUntilCancellationRetriesUserCatchAllToSuccess(t *testing.T) {
 	fresh(t)
 	var replies []reply
-	for i := 0; i < 24; i++ { replies = append(replies, reply{[]int{400, 429, 503}[i%3], "", `{"error":{"message":"retry this only when the user explicitly requests it"}}`}) }
+	for i := 0; i < 24; i++ {
+		replies = append(replies, reply{[]int{400, 429, 503}[i%3], "", `{"error":{"message":"retry this only when the user explicitly requests it"}}`})
+	}
 	replies = append(replies, reply{200, "", chatOK})
 	a := &exclusiveUpstream{replies: replies}
 	b := &exclusiveUpstream{replies: []reply{{200, "", chatOK}}}
@@ -410,7 +433,9 @@ func TestCustomRetryUntilCancellationDelayRemainsPositive(t *testing.T) {
 	r := provider.DefaultRetryPolicy().Rules[0]
 	r.DelayMS, r.MaxDelayMS, r.Jitter = 100, 100, 1
 	for range 100 {
-		if wait, ok := customRetryDelayFor(r, 0, nil, time.Now(), true); !ok || wait < 100*time.Millisecond { t.Fatalf("continuous retry can spin without delay: %s %v", wait, ok) }
+		if wait, ok := customRetryDelayFor(r, 0, nil, time.Now(), true); !ok || wait < 100*time.Millisecond {
+			t.Fatalf("continuous retry can spin without delay: %s %v", wait, ok)
+		}
 	}
 }
 
@@ -420,14 +445,20 @@ func TestCustomRetryExclusiveMemberKeepsAccountLimits(t *testing.T) {
 	ref := "a/" + first.p.AccountID()
 	for _, via := range []bool{false, true} {
 		m := provider.Member{ID: "a/m", Provider: provider.Provider{ID: "a"}, Model: "m"}
-		if via { m.Via = []provider.Group{{ID: "inner", Accounts: []string{ref}}} } else { m.Account = ref }
+		if via {
+			m.Via = []provider.Group{{ID: "inner", Accounts: []string{ref}}}
+		} else {
+			m.Account = ref
+		}
 		cs := []candidate{first, other}
 		pl := planned{order: []Weighed{{Provider: "a", Model: "m"}, {Provider: "a", Model: "m"}}, held: []candidate{other}, capped: []candidate{other}, unlisted: []candidate{other}, unlistedW: []Weighed{{Provider: "a", Model: "m"}}}
 		out, planned := onlyRuleCandidates(&RuleHit{Use: "a/m", Only: true}, []provider.Member{m}, cs, pl)
 		if len(out) != 1 || out[0].p.Key != first.p.Key || len(planned.order) != 1 || len(planned.held)+len(planned.capped)+len(planned.unlisted) != 0 {
 			t.Fatalf("exclusive member admitted another account (via %v): candidates %+v, plan %+v", via, out, planned)
 		}
-		if left := candidatesInMembers(cs, []provider.Member{m}); len(left) != 1 || left[0].p.Key != first.p.Key { t.Fatalf("strict leftovers escaped the selected account: %+v", left) }
+		if left := candidatesInMembers(cs, []provider.Member{m}); len(left) != 1 || left[0].p.Key != first.p.Key {
+			t.Fatalf("strict leftovers escaped the selected account: %+v", left)
+		}
 	}
 }
 
@@ -445,10 +476,16 @@ func TestCustomRetryExclusiveNestedGroupKeepsItsOwnChoices(t *testing.T) {
 				{ID: "deep", Name: "Deep", Members: []string{"a/m", "b/m"}, Routing: provider.Ordered},
 				{ID: "inner", Name: "Inner", Members: []string{"b/m", "group/deep"}, Routing: provider.Ordered, Rules: []provider.Rule{{Use: "group/deep", Only: true, Where: []provider.Cond{{Field: "tokens", Op: "gte", Value: "0"}}}}},
 				{ID: "outer", Name: "Outer", Members: []string{"group/inner", "c/m"}, Routing: provider.Ordered},
-			} { if err := provider.SaveGroup(g); err != nil { t.Fatal(err) } }
+			} {
+				if err := provider.SaveGroup(g); err != nil {
+					t.Fatal(err)
+				}
+			}
 			customPolicyOn(t, "a", testCustomPolicy(503, 0, "fallback"))
 			wantB := int64(0)
-			if code == 503 { wantB = 1 }
+			if code == 503 {
+				wantB = 1
+			}
 			if status, body := postAs(t, New(), "", strings.Replace(exclusiveNormal, "group/g", "group/outer", 1)); status != 200 || a.n.Load() != 1 || b.n.Load() != wantB || c.n.Load() != 0 {
 				t.Fatalf("nested exclusive group lost its own choices or escaped: %d %s (a %d b %d c %d)", status, body, a.n.Load(), b.n.Load(), c.n.Load())
 			}
@@ -464,7 +501,10 @@ func TestCustomRetryUntilCancellationRetriesQuietTimeoutBeforeContent(t *testing
 	t.Cleanup(func() { translatedQuietLongest, agentQuietMost = oldLimit, oldQuiet })
 	var n atomic.Int64
 	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != "POST" { http.NotFound(w, r); return }
+		if r.Method != "POST" {
+			http.NotFound(w, r)
+			return
+		}
 		io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "text/event-stream")
 		if n.Add(1) == 1 {
@@ -476,7 +516,9 @@ func TestCustomRetryUntilCancellationRetriesQuietTimeoutBeforeContent(t *testing
 		io.WriteString(w, sse(`data: {"id":"good","choices":[{"index":0,"delta":{"role":"assistant","content":"hello"}}]}`, `data: {"id":"good","choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}`, `data: [DONE]`))
 	}))
 	t.Cleanup(up.Close)
-	if err := provider.Save(provider.Provider{ID: "a", Name: "A", Key: "k", Models: []string{"m"}, Chat: up.URL}); err != nil { t.Fatal(err) }
+	if err := provider.Save(provider.Provider{ID: "a", Name: "A", Key: "k", Models: []string{"m"}, Chat: up.URL}); err != nil {
+		t.Fatal(err)
+	}
 	policy := testCustomPolicy(504, 0, "pass")
 	policy.UntilCanceled, policy.MaxElapsedMS = true, 1
 	policy.Rules[0].DelayMS, policy.Rules[0].MaxDelayMS = 100, 100

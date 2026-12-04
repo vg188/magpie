@@ -344,6 +344,7 @@ var notYet = map[string]string{
 	"POST /api/settings/minimax-checkin":         S2, // api.go
 	"POST /api/settings/panel-shortcut":          W,  // api.go
 	"POST /api/settings/page-reader":             S2, // api.go
+	"POST /api/settings/panel-art":               W,  // api.go: the tray panel's Artifacts tab, turned off from the tab's menu
 	"POST /api/settings/plain-names":             S2, // api.go
 	"POST /api/settings/plugin-checkin":          S2, // api.go
 	"POST /api/settings/plugin-option":           S2, // api.go
@@ -408,6 +409,7 @@ var notYet = map[string]string{
 	"POST /api/gateway/take-over":                A,  // gateway_takeover.go
 	"GET /api/groups/savings":                    U,  // group_savings.go: what each group's routing saved in 7 days, on its Routing card
 	"POST /api/groups/draft":                     W,  // group_draft.go: Smart create's draft, shown with its routing preview and saved only on Allow; `magpie group` saves one
+	"GET /api/groups/draft":                      W,  // group_draft.go: how far a Smart create draft under way has got, polled while it waits
 	"GET /api/importapps":                        P,  // importapps.go
 	"GET /api/importapps/discovery":              P,  // importapps.go
 	"POST /api/importapps":                       P,  // importapps.go

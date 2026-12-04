@@ -175,7 +175,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await press(page, r1.locator(".rt-addc"));
         assert.equal(await page.locator("select").count(), 0, "the app menu, not a native select");
         const items = page.locator(".proto-menu .pm-item");
-        assert.equal(await items.count(), ORDER.length - 1 + BESIDES.length, "all but the intent it has");
+        const anyTokens = await page.evaluate((l) => (I18N[l] || {})["Any token count"] || "Any token count", lang);
+        assert.equal(await items.filter({ hasText: anyTokens }).count(), 1, "the explicit catch-all preset is offered");
+        assert.equal(await items.filter({ hasNotText: anyTokens }).count(), ORDER.length - 1 + BESIDES.length, "existing field choices are unchanged");
         await items.filter({ hasText: w.image }).click();
         assert.deepEqual(await kinds(r1), ["intent", "images"]);
         assert.equal(await r1.locator('.rt-c[data-k="images"] .rt-cond').getAttribute("class"), "rt-cond on");

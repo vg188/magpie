@@ -177,6 +177,7 @@ func TestCustomRetryRuleModeUnmatchedProtocols(t *testing.T) {
 		{"/v1/chat/completions", exclusiveNormal},
 		{"/v1/messages", `{"model":"group/g","max_tokens":50,"messages":[{"role":"user","content":"hi"}]}`},
 		{"/v1/responses", `{"model":"group/g","input":"hi"}`},
+		{"/v1beta/interactions", `{"model":"group/g","input":"hi","store":false}`},
 	}
 	for _, ask := range asks {
 		for _, stream := range []bool{false, true} {

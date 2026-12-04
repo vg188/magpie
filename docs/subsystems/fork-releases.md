@@ -92,7 +92,9 @@ selection/default/key/budget/compaction protection and require the matching
 behavioral failure. The routing page suite includes official Smart create, and
 upstream page regressions cover the model-name, key-name, sidebar, panel and
 session changes included in the December 4 source sync, plus the later panel
-alignment, quota-bar and forwarded-artifact regressions. These are verification
+alignment, quota-bar, forwarded-artifact, privacy-device and shared-instructions
+regressions. Rule-mode JSON/SSE destination checks also exercise the imported
+Interactions API through the same gateway selection path. These are verification
 jobs only: they never publish, install or rewrite a live provider configuration.
 
 Listener startup and same-port rebind regressions run with 20 race

@@ -326,6 +326,9 @@ jobs:
             ) ;;
             upstream) files=(
               internal/gui/tests/library-chosen-agents.test.cjs
+              internal/gui/tests/library-instr-one-row.test.cjs
+              internal/gui/tests/privacy-model-device.test.cjs
+              internal/gui/tests/model-picker-only.test.cjs
               internal/gui/tests/agent-suffix.test.cjs
               internal/gui/tests/key-name-mask.test.cjs
               internal/gui/tests/provider-first.test.cjs

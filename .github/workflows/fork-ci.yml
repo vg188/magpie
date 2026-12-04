@@ -37,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: fork-ci-${{ github.workflow }}-${{ github.ref }}
+  group: fork-ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.format_only && 'format' || inputs.ui_only && 'ui' || 'full' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:

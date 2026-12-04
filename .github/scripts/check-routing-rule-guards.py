@@ -44,9 +44,12 @@ CASES = [
             "p.RetryPolicy.UntilCanceled", "false", 2),
     }, "^TestCustomRetryUntilCancellationIgnoresBudgets$", "continuing retry exhausted a dormant budget"),
     ("http200-disconnect", {
+        # The held writer can already translate a severed 200 stream into a
+        # 502. Remove its policy path using the original HTTP status, not only
+        # the call.Error condition, which is redundant for that stream shape.
         "internal/gateway/gateway.go": lambda s: replace(s,
-            "(hw.code() >= 400 || hw.slow || hw.stuck != \"\" || call.Error != \"\" && r.Context().Err() == nil)",
-            "(hw.code() >= 400 || hw.slow)"),
+            "if custom && !hw.passing && !hw.ended && (",
+            'if custom && !(hw.status == http.StatusOK && call.Error != "") && !hw.passing && !hw.ended && ('),
     }, "^TestCustomRetryHTTP200ConnectionLossBeforeContent$", "HTTP 200 transport failure did not retry in place"),
     ("late-stream-rest", {
         "internal/gateway/gateway.go": lambda s: replace(s,

@@ -216,6 +216,10 @@ func TestCustomRetryHTTP200ConnectionLossBeforeContent(t *testing.T) {
 	if n.Load() != 2 || b.n.Load() != 0 || !strings.Contains(w.Body.String(), "hello") || strings.Contains(w.Body.String(), "connection lost") {
 		t.Fatalf("HTTP 200 transport failure did not retry in place: %s (a %d b %d)", w.Body, n.Load(), b.n.Load())
 	}
+	tries := lastRoute(s).Tries
+	if len(tries) != 2 || tries[0].Status != http.StatusBadGateway || tries[0].PolicyRule != "test rule" || tries[0].PolicyAction != "retry" || tries[0].Rest != nil || restedAny("a") {
+		t.Fatalf("HTTP 200 transport failure did not retry in place under the user's rule: %+v", tries)
+	}
 }
 
 func TestCustomRetryUntilCancellationIgnoresBudgets(t *testing.T) {

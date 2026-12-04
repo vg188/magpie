@@ -137,9 +137,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       p.setDefaultNavigationTimeout(60000);
       p.on("pageerror", (e) => errors.push(e.message));
       await p.route("**/*", server(lang, theme, variant, asked, exported));
-      await p.goto("http://magpie.test/");
-      await p.locator('[data-view="usage"]').first().click();
-      await p.locator(":is(#usageTab .opt, .nav-s):visible").nth(1).click();
+      // Open the Requests route directly: another page in this context may
+      // have kept Usage selected, whose nav button folds its sub-tabs.
+      await p.goto("http://magpie.test/?view=usage&tab=requests");
       if (variant !== "none") await p.locator("#ledRank .rk").first().waitFor();
       if (["many", "unpriced"].includes(variant)) await p.locator("#ledSplit .opt").nth(SPLIT.provider).click();
       return { p, errors, asked, exported, context };
@@ -260,16 +260,39 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const bare = await p.evaluate(() => {
           const rules = [];
           for (const sheet of document.styleSheets) { try { for (const r of sheet.cssRules) if (r.selectorText) rules.push(r.selectorText); } catch {} }
-          const global = new Set();
-          for (const sel of rules) for (const part of sel.split(",")) { const m = part.trim().match(/^\.([\w-]+)$/); if (m) global.add(m[1]); }
+          // Only top-level commas separate selectors. Commas inside :where,
+          // :is, attributes, strings, or escapes are part of one selector.
+          const selectors = (text) => {
+            const parts = [];
+            let part = "", depth = 0, quote = "";
+            for (let i = 0; i < text.length; i++) {
+              const c = text[i];
+              if (c === "\\") { part += c + (text[++i] || ""); continue; }
+              if (quote) { part += c; if (c === quote) quote = ""; continue; }
+              if (c === '"' || c === "'") quote = c;
+              else if (c === "(" || c === "[") depth++;
+              else if (c === ")" || c === "]") depth--;
+              else if (c === "," && !depth) { parts.push(part); part = ""; continue; }
+              part += c;
+            }
+            parts.push(part);
+            return parts;
+          };
+          const bareClasses = (text) => selectors(text).flatMap((part) => {
+            const m = part.trim().match(/^\.([\w-]+)$/);
+            return m ? [m[1]] : [];
+          });
+          const probes = [":where(.text, .bad, .note)", ":is(.text, :where(.note, .bad, .text)), .bare", '[data-label="a,.bad,b"] .note, .bare', ".escaped\\,.bad, .bare", ".bad"];
+          const global = new Set(rules.flatMap(bareClasses));
           const used = new Set();
           for (const e of document.querySelectorAll("#ledDash *, #ledReqPane .led-detail *")) for (const c of e.classList) used.add(c);
           const ok = new Set(["segs", "opt", "grow", "text", "sess-pick", "skeleton", "thumb", "on", "ic"]); // the page's shared parts, used as meant
           // the new parts' own, prefixed names are theirs; a short bare one may be anyone's
           const own = /^(led|pu|cx|rk|usage)-/;
-          return [...used].filter((c) => global.has(c) && !ok.has(c) && !own.test(c));
+          return { collisions: [...used].filter((c) => global.has(c) && !ok.has(c) && !own.test(c)), probes: probes.map(bareClasses) };
         });
-        assert.deepEqual(bare, [], "a class a global rule also styles");
+        assert.deepEqual(bare.probes, [[], ["bare"], ["bare"], ["bare"], ["bad"]], "the guard parses selector lists without dropping actual bare classes");
+        assert.deepEqual(bare.collisions, [], "a class a global rule also styles");
 
         // a click on a provider lists only its requests, on it again all of them
         const n = asked.length;
@@ -477,8 +500,19 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       // but a rail says there is more, and how much: beside the ranking, as
       // tall as it, its thumb at the top and as long as the part in sight
       const rail = async () => {
-        const r = await p.locator("#ledRail").boundingBox(), th = await p.locator("#ledRail i").boundingBox();
-        return { r, th };
+        // Wheel scrolling and its scroll event can land on different frames.
+        // Wait for the thumb and compare it with the same scroll snapshot.
+        const state = await p.waitForFunction(() => {
+          const box = document.querySelector("#ledRank"), rail = document.querySelector("#ledRail");
+          const r = rail.getBoundingClientRect(), th = rail.firstChild.getBoundingClientRect();
+          const top = box.scrollTop, height = box.scrollHeight, client = box.clientHeight;
+          const end = height - client;
+          if (end > 1 && Math.abs(th.y - r.y - ((r.height - th.height) * top) / end) > 1.5) return false;
+          return { r: r.toJSON(), th: th.toJSON(), top, height, client };
+        });
+        const snapshot = await state.jsonValue();
+        await state.dispose();
+        return snapshot;
       };
       let g = await rail();
       assert(g.r && Math.abs(g.r.y - b.rank.y) <= 1 && Math.abs(g.r.height - b.rank.height) <= 1 && g.r.x >= b.rank.x + b.rank.width - 1, "the rail beside the ranking, as tall");
@@ -491,10 +525,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       for (let i = 0; i < 40 && (await box()).top === 0; i++) await p.waitForTimeout(25);
       b = await box();
       assert(b.top > 0, "the ranking scrolled");
+      g = await rail();
+      b = { ...b, top: g.top, height: g.height, client: g.client };
       seen = await look();
       assert(seen.above && seen.below === b.top < b.height - b.client - 1, "scrolled, the head fades too");
-      g = await rail();
-      assert(Math.abs(g.th.y - g.r.y - ((g.r.height - g.th.height) * b.top) / (b.height - b.client)) <= 1.5, "the thumb follows the scroll");
+      assert(Math.abs(g.th.y - g.r.y - ((g.r.height - g.th.height) * g.top) / (g.height - g.client)) <= 1.5, `the thumb follows the same scroll: ${JSON.stringify(g)}`);
       assert.equal(await view(), before, "the page stayed where it was");
       // a pick redraws the ranking where it was scrolled to (clicked where it
       // is, as a reader does, not scrolled to first as a test's click would)

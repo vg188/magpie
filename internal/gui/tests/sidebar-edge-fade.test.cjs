@@ -14,7 +14,6 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
-const { scrollSettled } = require("./reader.cjs");
 
 const assets = path.resolve(process.env.MAGPIE_ASSETS || path.resolve(__dirname, "../assets"));
 const artifacts = process.env.ARTIFACT_DIR;
@@ -129,14 +128,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.deepEqual(await page.locator(".side-scroll").evaluate((s) => [s.classList.contains("more-above"), s.classList.contains("more-below")]), [true, false]);
 
         // Settings closed in a window the list fits: no fade at all.
-        // The list was left at its end above. Bring Agents back with the
-        // reader's wheel, not Playwright's auto-scroll, which the app undoes.
-        const list = page.locator("#side .side-scroll"), box = await list.boundingBox();
-        await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-        await page.mouse.wheel(0, -await list.evaluate((s) => s.scrollHeight));
-        await page.waitForFunction(() => document.querySelector("#side .side-scroll").scrollTop === 0);
-        await scrollSettled(page, "#side .side-scroll");
-        await page.locator('#nav button[data-view="agents"]').click();
+        // The list is at its end. Use the reader's keyboard activation here:
+        // this is a fade check, not a masked-scroller pointer/hit-test check.
+        await page.locator('#nav button[data-view="agents"]').press("Enter");
         await page.waitForFunction(() => !document.querySelector(".nav-sub"));
         await page.setViewportSize({ width: size.width, height: 1000 });
         await page.waitForFunction(() => { const s = document.querySelector(".side-scroll"); return s.scrollHeight <= s.clientHeight + 1; });

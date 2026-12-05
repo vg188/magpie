@@ -19,6 +19,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
+const { settled } = require("./reader.cjs");
 
 const ASSETS = path.resolve(__dirname, "../assets");
 const prov = (id, name, extra = {}) => ({
@@ -52,7 +53,7 @@ function server(lang) {
     if (url.pathname === "/boot.js") return route.fulfill({ contentType: "text/javascript", body: `window.bootPrefs = {lang:"${lang}",theme:"light",web:false};` });
     if (url.pathname === "/wails/runtime.js") return route.fulfill({ contentType: "text/javascript", body: "export const Window = {};" });
     if (url.pathname === "/api/state") return json({ agents: [], profiles: [], settings: { lang, theme: "light" } });
-    if (request.method() !== "GET" && url.pathname !== "/api/update/using" && url.pathname !== "/api/page-away") posted.push([url.pathname, request.postDataJSON()]);
+    if (request.method() !== "GET" && url.pathname !== "/api/update/using" && url.pathname !== "/api/page-away" && url.pathname !== "/api/window/titlebar") posted.push([url.pathname, request.postDataJSON()]);
     if (url.pathname === "/api/providers/groups") {
       // as provgroups.go: a group's fold is the fold route's
       groups = request.postDataJSON().groups.map((g) => ({ ...g, folded: groups.find((x) => x.id === g.id)?.folded || false }));
@@ -142,7 +143,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         };
         const still = async (page) => {
           await page.mouse.move(0, 0);
-          await page.waitForTimeout(150);
+          await page.evaluate(() => document.activeElement.blur());
+          await settled(page);
           return page.locator("#view-providers").screenshot({ animations: "disabled", caret: "hide" });
         };
 
@@ -170,7 +172,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.locator("#pvQ").fill("");
         await page.evaluate(() => { document.activeElement.blur(); renderProviders(); });
         assert.equal(await page.locator("#pvGroups").count(), 0);
-        assert(before.equals(await still(page)), "loading pvgroups.js changed the page with no groups");
+        const after = await still(page);
+        if (!before.equals(after) && process.env.ARTIFACT_DIR) {
+          await fs.writeFile(path.join(process.env.ARTIFACT_DIR, `provider-groups-before-${engine}-${lang}.png`), before);
+          await fs.writeFile(path.join(process.env.ARTIFACT_DIR, `provider-groups-after-${engine}-${lang}.png`), after);
+        }
+        assert(before.equals(after), "loading pvgroups.js changed the page with no groups");
         assert.deepEqual(s.posted, [], "nothing posted");
 
         // a row's right-click: Move to group › Add a group…, named in place

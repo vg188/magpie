@@ -809,8 +809,10 @@ left, used, and their trend at a glance):
 
 The page asks for it as it asks for the savings (`askTokens`), with the
 same rule for drawing again. A group with neither line has none; Hide
-plans folds it with the bars. See `group_tokens_test.go` and
-`routing-group-tokens.test.cjs`.
+plans folds it with the bars. At narrow widths the tokens label takes its
+intrinsic width, and the figure's words wrap instead of being clipped by
+a provider-name column; the chart stays within the card. See
+`group_tokens_test.go` and `routing-group-tokens.test.cjs`.
 
 The same sum over every group is said in large type where magpie opens
 (`plugins/routing/saved.js`): a card at the top of the window sidebar's

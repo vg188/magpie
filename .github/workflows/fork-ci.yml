@@ -93,7 +93,7 @@ jobs:
           node --check internal/gui/tests/sidebar-edge-fade.test.cjs
           node --check internal/gui/assets/updatesource.js
           node --check internal/gui/tests/provider-pass-errors.test.cjs
-          node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs internal/gui/tests/i18n-en-no-cjk.test.cjs internal/gui/tests/reader-pageerror.test.cjs
+          node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs internal/gui/tests/i18n-en-no-cjk.test.cjs internal/gui/tests/reader-pageerror.test.cjs internal/gui/tests/model-picker-only.test.cjs
       - name: Mutation anchors match synchronized source (no compilation)
         if: always() && !cancelled()
         run: |
@@ -287,7 +287,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, webkit]
-        suite: [policy, routing, updates, upstream]
+        suite: [policy, routing, routing-layout, updates, upstream]
     env:
       NODE_PATH: ${{ github.workspace }}/.github/ui-preview/node_modules
       BROWSER: ${{ matrix.browser }}
@@ -312,6 +312,15 @@ jobs:
         if: matrix.suite == 'upstream'
         timeout-minutes: 5
         run: node --test --test-concurrency=1 internal/gui/tests/sidebar-edge-fade.test.cjs
+      - name: Provider interactions and screenshot regression
+        if: matrix.suite == 'policy'
+        timeout-minutes: 6
+        run: >-
+          node --test --test-concurrency=1
+          internal/gui/tests/account-make-first.test.cjs
+          internal/gui/tests/claude-risk.test.cjs
+          internal/gui/tests/provider-groups.test.cjs
+          internal/gui/tests/workbuddy-risk.test.cjs
       - name: Real-page editor regressions (all five languages, wide and narrow)
         timeout-minutes: 60
         env:
@@ -326,12 +335,9 @@ jobs:
             ) ;;
             policy) files=(
               internal/gui/tests/account-disabled.test.cjs
-              internal/gui/tests/account-make-first.test.cjs
               internal/gui/tests/account-remove-in-use.test.cjs
               internal/gui/tests/budget.test.cjs
-              internal/gui/tests/provider-groups.test.cjs
               internal/gui/tests/claude-lean-prompt-setting.test.cjs
-              internal/gui/tests/claude-risk.test.cjs
               internal/gui/tests/key-rate-closed.test.cjs
               internal/gui/tests/provider-mask.test.cjs
               internal/gui/tests/provider-name-mask.test.cjs
@@ -339,7 +345,6 @@ jobs:
               internal/gui/tests/signin-close.test.cjs
               internal/gui/tests/signin-proxy-first.test.cjs
               internal/gui/tests/signin-proxy.test.cjs
-              internal/gui/tests/workbuddy-risk.test.cjs
               internal/gui/tests/provider-pass-errors.test.cjs
               internal/gui/tests/provider-draft-picks.test.cjs
               internal/gui/tests/provider-detect-draft.test.cjs
@@ -347,16 +352,10 @@ jobs:
             routing) files=(
               internal/gui/tests/gallery-skeleton.test.cjs
               internal/gui/tests/routing-group-credits-first.test.cjs
-              internal/gui/tests/routing-group-mask-name.test.cjs
-              internal/gui/tests/routing-group-tokens.test.cjs
-              internal/gui/tests/routing-saved-currency.test.cjs
-              internal/gui/tests/routing-saved-side-toggle.test.cjs
               internal/gui/tests/gallery-classifier.test.cjs
               internal/gui/tests/group-history.test.cjs
               internal/gui/tests/group-replay.test.cjs
-              internal/gui/tests/routing-bar-shortest.test.cjs
               internal/gui/tests/routing-depth.test.cjs
-              internal/gui/tests/routing-saved-proof.test.cjs
               internal/gui/tests/group-exclusive.test.cjs
               internal/gui/tests/group-smart-create.test.cjs
               internal/gui/tests/group-smart-edit.test.cjs
@@ -364,12 +363,27 @@ jobs:
               internal/gui/tests/group-import-near.test.cjs
               internal/gui/tests/group-share.test.cjs
               internal/gui/tests/gallery-flow.test.cjs
+              internal/gui/tests/group-template.test.cjs
+              internal/gui/tests/routing-manual.test.cjs
+              internal/gui/tests/routing-rule-ops.test.cjs
+              internal/gui/tests/group-compact.test.cjs
+              internal/gui/tests/group-context.test.cjs
+              internal/gui/tests/group-defaults.test.cjs
+              internal/gui/tests/group-free-rule.test.cjs
+              internal/gui/tests/routing-rules-line.test.cjs
+            ) ;;
+            routing-layout) files=(
+              internal/gui/tests/routing-group-mask-name.test.cjs
+              internal/gui/tests/routing-group-tokens.test.cjs
+              internal/gui/tests/routing-saved-currency.test.cjs
+              internal/gui/tests/routing-saved-side-toggle.test.cjs
+              internal/gui/tests/routing-bar-shortest.test.cjs
+              internal/gui/tests/routing-saved-proof.test.cjs
               internal/gui/tests/routing-saved-fold.test.cjs
               internal/gui/tests/routing-saved-hide.test.cjs
               internal/gui/tests/settings-general.test.cjs
               internal/gui/tests/routing-noplan-fold.test.cjs
               internal/gui/tests/routing-saved-sharecard.test.cjs
-              internal/gui/tests/group-template.test.cjs
               internal/gui/tests/group-fold.test.cjs
               internal/gui/tests/group-member-name-room.test.cjs
               internal/gui/tests/group-member-stack-width.test.cjs
@@ -377,17 +391,10 @@ jobs:
               internal/gui/tests/routing-group-narrow.test.cjs
               internal/gui/tests/routing-group-strategy.test.cjs
               internal/gui/tests/routing-groups-page.test.cjs
-              internal/gui/tests/routing-manual.test.cjs
               internal/gui/tests/routing-saved-coin.test.cjs
               internal/gui/tests/routing-saved.test.cjs
-              internal/gui/tests/routing-rule-ops.test.cjs
-              internal/gui/tests/group-compact.test.cjs
-              internal/gui/tests/group-context.test.cjs
-              internal/gui/tests/group-defaults.test.cjs
               internal/gui/tests/group-editor-align.test.cjs
               internal/gui/tests/group-editor-fits.test.cjs
-              internal/gui/tests/group-free-rule.test.cjs
-              internal/gui/tests/routing-rules-line.test.cjs
               internal/gui/tests/menu-input-scroll.test.cjs
             ) ;;
             upstream) files=(
@@ -428,7 +435,6 @@ jobs:
               internal/gui/tests/usage-ledger-chart.test.cjs
               internal/gui/tests/library-instr-one-row.test.cjs
               internal/gui/tests/privacy-model-device.test.cjs
-              internal/gui/tests/model-picker-only.test.cjs
               internal/gui/tests/agent-suffix.test.cjs
               internal/gui/tests/key-name-mask.test.cjs
               internal/gui/tests/provider-first.test.cjs

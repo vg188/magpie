@@ -83,7 +83,9 @@ the existing idle restart path.
 Source Actions remain disabled; the publisher's [Verify application source](https://github.com/vg188/magpie-releases/blob/main/.github/workflows/verify-source.yml) calls `Fork CI` for an exact source SHA without signing, publishing or updating feeds. `format_only` returns a cloud gofmt patch and static guards without compiling. The manual `ui_only` input runs static checks and the provider-policy, routing, update and Library browser suites without compiling backend tests. Publication leaves both false and requires every backend and browser check, including configurable routing and retry regressions.
 Page suites run on separate Ubuntu 24.04 workers and install only their
 matrix browser, using the pinned Playwright dependency table rather than a
-moving Ubuntu image. Each runs one browser test file at a time; the source
+moving Ubuntu image. Routing semantics and routing layout run as separate
+suites, preserving every test without putting a slow WebKit suite over one
+step's time budget. All matrix jobs remain required. Each runs one browser test file at a time; the source
 commit is still the publisher's exact `source_ref`.
 Rule-mode verification connects mock vendors to actual HTTP gateway listeners,
 covering selected/default destinations, rejection, JSON and SSE, explicit unary
@@ -110,8 +112,18 @@ path is checked before long suites and an input stall fails early. It captures
 the viewport and samples the same bottom-edge pixels in a canvas. After the
 snapshot, keyboard activation closes Settings without sending pointer input
 through the masked scroller; mask, ink and fit assertions remain unchanged.
-The provider page suite also
-checks name masking, account-risk marks and proxy selection at first sign-in. Rule-mode JSON/SSE destination
+The provider page suite checks account switching, risk-confirmation interactions
+and group-page screenshots first, in a six-minute step. Account screenshots wait
+for the returned selection to redraw; risk tests activate the tile label apart
+from its interactive badge. Group-page comparisons settle both frames and keep
+both images on a pixel mismatch. The suite also checks name masking, account-risk
+marks and proxy selection at first sign-in. Token figures are checked with
+an enlarged German font as well, so the no-clipping check does not depend on
+Windows and Linux sharing font metrics. The strict menu-scroll fixture supplies
+the imported token-statistics read without allowing unknown API calls. Static
+model-picker guards distinguish model selection from catalog-price and media-kind
+metadata menus; an unregistered model picker still fails the guard.
+Rule-mode JSON/SSE destination
 checks also exercise the imported Interactions API through the same gateway
 selection path. These are verification
 jobs only: they never publish, install or rewrite a live provider configuration.

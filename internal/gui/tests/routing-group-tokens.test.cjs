@@ -73,13 +73,15 @@ const boot = 15000;
 const runs = [];
 for (const lang of ["en", "zh", "zh-TW", "ja", "de"]) for (const width of [1100, 420]) runs.push({ lang, width, quotaLeft: true });
 runs.push({ lang: "en", width: 1100, quotaLeft: false }, { lang: "zh", width: 420, quotaLeft: false });
+// A wider font must wrap the German figures, not depend on OS font metrics.
+runs.push({ lang: "de", width: 420, quotaLeft: true, fontSize: 16 });
 
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   test(`${engine}: a group's card says the tokens its plans have left, what it used in 7 days and its 14 days`, async (t) => {
     const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
     t.after(() => browser.close());
-    for (const { lang, width, quotaLeft } of runs) {
-      await t.test(`${lang} at ${width}px, ${quotaLeft ? "left" : "used"}`, async () => {
+    for (const { lang, width, quotaLeft, fontSize } of runs) {
+      await t.test(`${lang} at ${width}px, ${quotaLeft ? "left" : "used"}${fontSize ? ", enlarged figures" : ""}`, async () => {
         const ctx = await browser.newContext({ viewport: { width, height: 900 }, reducedMotion: "reduce" });
         try {
           const page = await ctx.newPage();
@@ -89,6 +91,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           page.on("pageerror", (e) => errors.push(e.message));
           await page.route("**/*", serve(lang, quotaLeft));
           await page.goto("http://magpie.test/?view=groups");
+          if (fontSize) await page.addStyleTag({ content: `.rt-gtok .fig .say { font-size: ${fontSize}px !important; }` });
           const line = page.locator('#view-groups .rt-group[data-id="g"] .rt-gtok');
           await line.waitFor({ timeout: boot });
           await page.waitForFunction(() => document.querySelector('#view-groups .rt-group[data-id="g"] .rt-gtok .rt-gspark'), null, { timeout: boot });
@@ -120,7 +123,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert.ok(!fit.cut, `${lang} at ${width}: the figure isn't cut`);
           const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
           assert.ok(over <= 1, `${lang} at ${width}: ${over}px past`);
-          if (process.env.ARTIFACT_DIR) await page.locator('#view-groups .rt-group[data-id="g"]').screenshot({ path: path.join(process.env.ARTIFACT_DIR, `group-tokens-${engine}-${lang}-${width}-${quotaLeft ? "left" : "used"}.png`) });
+          if (process.env.ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `group-tokens-${engine}-${lang}-${width}-${quotaLeft ? "left" : "used"}${fontSize ? "-enlarged" : ""}.png`) });
 
           // a group with neither has none
           assert.equal(await page.locator('#view-groups .rt-group[data-id="quiet"] .rt-gtok').count(), 0);

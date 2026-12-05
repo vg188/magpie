@@ -15,15 +15,16 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
+const { settled } = require("./reader.cjs");
 
 const assets = path.resolve(process.env.MAGPIE_ASSETS || path.join(__dirname, "../assets"));
 const A = "ada@gmail.com", B = "bob@gmail.com";
 
-function rowOf(id, name, chat, logins) {
+function rowOf(id, name, chat, logins, user = A) {
   return {
     id, name, icon: "generic", chat, responses: "", anthropic: "", catalog: "", routing: "",
     models: [{ id: "m", name: "M", on: true }], agents: [], fallback: [], headers: {}, keyList: [], key: {},
-    account: { agent: id, agentName: name, user: A, logins },
+    account: { agent: id, agentName: name, user, logins },
   };
 }
 
@@ -31,9 +32,10 @@ const plugins = [{ id: "agy-tui", pid: "agy-tui", name: "Antigravity TUI", icon:
   signedIn: true, models: 1, methods: [{ type: "oauth", label: "Sign in" }] }];
 
 function server(lang, posts) {
+  let active = A;
   const providers = () => ({
     providers: [
-      rowOf("agy-tui", "Antigravity TUI", "plugin://agy-tui/v1", [{ user: A, active: true, on: true }, { user: B }]),
+      rowOf("agy-tui", "Antigravity TUI", "plugin://agy-tui/v1", [{ user: active, active: true, on: true }, active === A ? { user: B } : { user: A, on: true }], active),
       rowOf("copilot", "Copilot", "https://api.githubcopilot.com", [{ user: A, active: true, on: true }]),
     ],
     presets: [], excluded: [], gateway: { running: true, window: true }, plugins,
@@ -50,7 +52,9 @@ function server(lang, posts) {
     // the window in use (update/using) is not what is pressed
     if (url.pathname === "/api/update/using") return json({});
     if (route.request().method() === "POST") {
-      posts.push({ path: url.pathname, body: route.request().postDataJSON() });
+      const body = route.request().postDataJSON();
+      posts.push({ path: url.pathname, body });
+      if (url.pathname === "/api/login/switch") active = body.user;
       return json(providers());
     }
     if (url.pathname.startsWith("/api/")) return json({});
@@ -88,9 +92,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           assert.equal(await make.count(), 1, "an account off has Make first");
           assert.ok(await make.isVisible());
           await make.click();
-          for (let i = 0; i < 50 && !posts.length; i++) await page.waitForTimeout(50);
+          const selected = page.locator(".accts .acc", { hasText: B }).locator(".acc-line > .using");
+          await selected.waitFor();
+          assert.equal(await selected.innerText(), w.First, "the switched account is first after the response redraw");
           assert.deepEqual(posts, [{ path: "/api/login/switch", body: { agent: "agy-tui", user: B } }]);
-          if (process.env.ARTIFACT_DIR) await page.locator(".accts").screenshot({ path: path.join(process.env.ARTIFACT_DIR, `make-first-${engine}-${lang}-${width}.png`) });
+          await settled(page);
+          if (process.env.ARTIFACT_DIR) await page.screenshot({ path: path.join(process.env.ARTIFACT_DIR, `make-first-${engine}-${lang}-${width}.png`) });
 
           assert.deepEqual(errors, []);
           await page.context().close();

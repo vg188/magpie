@@ -981,9 +981,12 @@ body.window .rt-gedit > .bar { --vfoot: 8px; }
   body.web .rt-gplan .pv { grid-area: pv; }
   body.web .rt-gplan .rt-pbar { grid-area: bar; }
   body.web .rt-gplan .fig { grid-area: fig; text-align: end; white-space: normal; overflow-wrap: normal; }
+  /* The tokens label needs only its own width: keep the figure's words
+     readable even when a translation is wider than the provider figures. */
+  body.web .rt-groups:not(.rt-noplans) .rt-group .mem.rt-gtok { grid-template-columns: max-content minmax(0, 1fr); }
   body.web .rt-gtok .fig { justify-content: flex-end; flex-wrap: wrap; row-gap: 3px; }
-  body.web .rt-gtok .fig .say { min-width: auto; text-align: end; }
-  body.web .rt-gtok .fig .say { white-space: normal; }
+  body.web .rt-gtok .fig .say { min-width: 0; max-width: 100%; text-align: end; white-space: normal; }
+  body.web .rt-gtok .fig .part { white-space: normal; }
   /* how many couldn't be read goes under the figure, the name keeps its room */
   body.web .rt-gplan .fig .unk { display: block; }
   body.web .rt-pick { height: auto; min-height: 44px; padding: 8px; font-size: 12.5px; }

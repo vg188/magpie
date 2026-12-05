@@ -25,11 +25,12 @@ const KEPT = [
   ["quotagroups.js", '"Models"', "the models a custom provider's quota group counts, All models and several at once: a scope, not a model to use"],
   ["app.js", 't("Compact at {n}"', "which of one provider's model ids a Compact at size applies to, in its editor: a scope, several at once"],
   ["app.js", '"Model name in replies"', "how magpie names a model in its replies, a naming style, not a model"],
-  ["app.js", '"What this model makes"', "a model's kind (chat, images…), not a model"],
+  ["modelorder.js", '"What this model makes"', "a model's kind (chat, images…), not a model"],
   ["modelorder.js", '"API this model is asked on"', "the API a model is asked on, not a model"],
   ["privacymodel.js", '"The local model"', "the on-device detector the privacy filter runs, downloaded files, not a model served to agents"],
   ["pmfolder.js", '"Runs the model on"', "the GPU or the CPU the on-device detector runs on, a device, not a model"],
   ["plugins/usage/page.js", '"All models"', "a filter over the model ids usage records name, many no longer served, not a choice of a model to use"],
+  ["plugins/usage/page.js", '"Set a price"', "which recorded model's catalog price to edit, not a model sent to an agent"],
   ["modellimits.js", '"Pick from models.dev"', "the models.dev entry a model's context and prices are read from, catalog metadata, not a model to use"],
   ["plugins/gateway/settings.js", '"Every model"', "whether a context cap applies to every model or those without their own, not a model"],
 ];
@@ -133,6 +134,7 @@ const LONG = [
   ["quotagroups.js", '"Models"'],
   ["app.js", 't("Compact at {n}"'],
   ["plugins/usage/page.js", '"All models"'],
+  ["plugins/usage/page.js", '"Set a price"'],
   ["modellimits.js", '"Pick from models.dev"'],
 ];
 
@@ -170,6 +172,7 @@ const KEEP_SEARCH = [
   ["plugins/gateway/keys.js", "Search models, or type re: and a pattern", "a key's access list (KEPT)"],
   ["plugins/gateway/keys.js", "Search models", "a key's limit's scope (KEPT)"],
   ["plugins/usage/client.js", "Search models, providers, sessions", "the usage ledger's search"],
+  ["plugins/usage/page.js", "Search models", "the recorded model whose price to edit (KEPT), not a model to use"],
 ];
 
 test("every model search is the model picker's or kept", () => {

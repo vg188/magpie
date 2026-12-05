@@ -348,6 +348,7 @@ jobs:
               internal/gui/tests/gallery-skeleton.test.cjs
               internal/gui/tests/routing-group-credits-first.test.cjs
               internal/gui/tests/routing-group-mask-name.test.cjs
+              internal/gui/tests/routing-group-tokens.test.cjs
               internal/gui/tests/routing-saved-currency.test.cjs
               internal/gui/tests/routing-saved-side-toggle.test.cjs
               internal/gui/tests/gallery-classifier.test.cjs

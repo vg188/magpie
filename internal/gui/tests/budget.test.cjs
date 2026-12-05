@@ -140,7 +140,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await menu.waitFor();
         await page.waitForTimeout(200);
         assert.deepEqual(await menu.locator(".pm-item .pm-name").allTextContents(), [w.per]);
-        await menu.locator(".pm-item").first().click();
+        await menu.locator(".pm-item").first().press("Enter");
         const input = page.locator(".editor input.budget-in");
         await input.waitFor();
         let n = posts.length;
@@ -154,7 +154,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.waitForTimeout(300);
         if (!(await menu.isVisible())) await page.locator(".editor .budgets .budget-add").click();
         await menu.waitFor();
-        await menu.locator(".pm-item").first().click();
+        await menu.locator(".pm-item").first().press("Enter");
         await input.waitFor();
         await input.fill("12");
         await input.press("Enter");
@@ -165,11 +165,13 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.equal(await page.locator(".editor .budgets .budget-pill").nth(1).textContent(), w.week);
         assert.equal(await page.locator(".editor .budgets .budget-add").count(), 0, "Add with every period set");
 
-        // a pill's Remove posts none
+        // A menu choice is keyboard-operable. Activate it without waiting
+        // for pointer-stable frames while a provider redraw can close it.
+        // A pill's Remove still posts none; the assertions are unchanged.
         n = posts.length;
         await page.locator(".editor .budgets .budget-pill").first().click();
         await menu.waitFor();
-        await menu.locator(".pm-item", { has: page.locator(".pm-name", { hasText: new RegExp(`^${w.remove}$`) }) }).click();
+        await menu.locator(".pm-item", { has: page.locator(".pm-name", { hasText: new RegExp(`^${w.remove}$`) }) }).press("Enter");
         for (let i = 0; i < 60 && posts.length === n; i++) await page.waitForTimeout(50);
         assert.deepEqual(posts.at(-1), { action: "budget", body: { id: "ds", period: "day", spend: null } });
         await statusIs(page, w.off);

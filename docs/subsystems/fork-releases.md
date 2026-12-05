@@ -119,6 +119,10 @@ provider identities fail early. It captures
 the viewport and samples the same bottom-edge pixels in a canvas. After the
 snapshot, keyboard activation closes Settings without sending pointer input
 through the masked scroller; mask, ink and fit assertions remain unchanged.
+Name-suffix round trips and transient provider Budget menu choices use native
+keyboard activation instead of waiting for pointer-stable frames while the
+sidebar or menu redraws. Saved-name choices, exact budget POSTs, no unexpected
+writes and page-error assertions remain unchanged.
 The provider page suite checks account switching, risk-confirmation interactions
 and group-page screenshots first, in a six-minute step. Account screenshots wait
 for the returned selection to redraw; risk tests activate the tile label apart

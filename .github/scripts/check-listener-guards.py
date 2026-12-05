@@ -34,14 +34,17 @@ CASES = [
      "./internal/gateway", "TestFollowSavedAddrLooksBeforeItWaits",
      "sharing turned off before the loop started: still listening"),
     ("same-port-move", "internal/gateway/lan.go",
-     lambda s: replace(s, "\tln, err := s.listenOnceFreed(to)\n", "\tln, err := s.listen(to)\n"),
+     lambda s: replace(s, "s.listenOnceFreed(to)", "s.listen(to)"),
      "./internal/gateway", "TestRelistenMovesPastACopyOfItsSocket",
      "moved with a copy of the socket held until the first bind"),
     ("same-port-rollback", "internal/gateway/lan.go",
-     lambda s: replace(s, "\t\tif ln, _ = s.listenOnceFreed(was); ln == nil {",
-                       "\t\tif ln, _ = s.listen(was); ln == nil {"),
+     lambda s: replace(s, "s.listenOnceFreed(was)", "s.listen(was)"),
      "./internal/gateway", "TestRelistenThatCantMoveStaysWhereItWas",
      "a move that couldn't be made left nothing answering at port"),
+    ("sharing-off-never-rolls-back", "internal/gateway/lan.go",
+     lambda s: replace(s, "stay := !wider(was, to)", "stay := true"),
+     "./internal/gateway", "TestSharingOffNeverStaysShared",
+     "sharing off, 127.0.0.1 refused:"),
 ]
 
 

@@ -93,6 +93,11 @@ jobs:
           node --check internal/gui/assets/updatesource.js
           node --check internal/gui/tests/provider-pass-errors.test.cjs
           node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs internal/gui/tests/i18n-en-no-cjk.test.cjs
+      - name: Mutation anchors match synchronized source (no compilation)
+        if: always() && !cancelled()
+        run: |
+          python3 .github/scripts/test-mutation-anchors.py
+          python3 .github/scripts/check-mutation-anchors.py
 
   backend:
     if: ${{ !inputs.ui_only && !inputs.format_only }}
@@ -270,7 +275,7 @@ jobs:
         run: >-
           go test -p 2 -race -tags nogui -count=20 -timeout 8m
           ./internal/filememo ./internal/gateway
-          -run '^(TestWatch|TestFollowSavedAddrLooksBeforeItWaits|TestGatewayFollowsSharingChangedElsewhere|TestRelistenMovesPastACopyOfItsSocket|TestRelistenThatCantMoveStaysWhereItWas|TestRelistenKeepsASharedSocket|TestListensAt)'
+          -run '^(TestWatch|TestFollowSavedAddrLooksBeforeItWaits|TestGatewayFollowsSharingChangedElsewhere|TestRelistenMovesPastACopyOfItsSocket|TestRelistenThatCantMoveStaysWhereItWas|TestRelistenKeepsASharedSocket|TestListensAt|TestSharingOff|TestGatewayLeavesTheNetworkThoughLoopbackIsRefused)'
 
   ui:
     if: ${{ !inputs.format_only }}

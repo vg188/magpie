@@ -113,7 +113,16 @@ background listing. The backend repeats this check across ten fresh starts.
 Listener startup and same-port rebind regressions run with 20 race
 repetitions. Their [negative guards](../../.github/scripts/check-listener-guards.py)
 remove each imported fix, require its behavioral failure, and restore the
-source byte-for-byte before the full Linux suite.
+source byte-for-byte before the full Linux suite. The same-port rollback
+anchor names the retry call, not its indentation. Sharing-off privacy and
+recovery checks join the race run; a negative guard removes the no-wider
+rollback decision and requires the sharing-off regression to fail.
+The read-only [mutation preflight](../../.github/scripts/check-mutation-anchors.py)
+checks routing and listener anchors in the static job before compilation.
+It never imports the scripts' Go-running module loops, invokes their main
+functions or writes source; its no-backend tests check those boundaries and
+both old/new indentation. A stale anchor fails this early check, not only
+an expensive backend run. Behavioral negatives remain mandatory afterwards.
 
 `TestForkBuild*` in
 [`fork_channel_test.go`](../../internal/update/fork_channel_test.go) checks

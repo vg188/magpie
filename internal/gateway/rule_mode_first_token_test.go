@@ -16,10 +16,10 @@ import (
 // ends with fallback and another group member could answer immediately.
 func TestCustomRetryRuleModeFirstTokenPolicy(t *testing.T) {
 	tests := []struct {
-		name string
+		name                    string
 		retries, stalls, status int
-		action string
-		continuous bool
+		action                  string
+		continuous              bool
 	}{
 		{"pass", 0, 1, 529, "pass", false},
 		{"fallback", 0, 1, 529, "fallback", false},

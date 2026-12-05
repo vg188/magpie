@@ -13352,10 +13352,26 @@ function routingPage(part) {
     }
     return n;
   }
+  // Give the provider's identity its natural width before the account,
+  // shortening both wire gaps equally when the actual font needs room.
+  function pGap() {
+    const css = getComputedStyle(pStage);
+    const width = pStage.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+    const hub = pHub.offsetWidth, max = parseFloat(css.getPropertyValue("--ps-max-gap"));
+    const full = (node, label, words = label) => node.getBoundingClientRect().width - label.getBoundingClientRect().width + words.scrollWidth;
+    const agents = Math.min(Math.max(0, ...[...pFrom.children].map((n) => full(n, n.querySelector(".ps-name")))), (width - hub) / 2);
+    const providers = Math.max(0, ...[...pTo.children].map((n) => full(n, n.querySelector(".ps-name"), n.querySelector(".ps-of"))));
+    if (!(width > 0) || !Number.isFinite(max)) return;
+    // A pixel on either side leaves fractional font metrics their room.
+    const gap = Math.max(0, Math.min(max, (width - hub - agents - providers - 2) / 2));
+    const value = Math.floor(gap * 64) / 64 + "px";
+    if (pStage.style.getPropertyValue("--ps-gap") !== value) pStage.style.setProperty("--ps-gap", value);
+  }
   // the wires from each agent into magpie, and out of it to each account
   function pLayout() {
     const r = pStage.getBoundingClientRect();
     if (!r.width) return;
+    pGap();
     for (const svg of [pWires, pSky]) svg.setAttribute("viewBox", `0 0 ${r.width} ${r.height}`);
     const h = pHub.getBoundingClientRect(), hy = (h.top + h.bottom) / 2 - r.top;
     for (const [k, n] of pNodes) {

@@ -308,10 +308,12 @@ jobs:
         run: |
           npm install --prefix .github/ui-preview --ignore-scripts --no-audit --no-fund
           .github/ui-preview/node_modules/.bin/playwright install --with-deps "$BROWSER"
-      - name: Sidebar screenshot/input regression
+      - name: Sidebar and panel screenshot/input regressions
         if: matrix.suite == 'upstream'
         timeout-minutes: 5
-        run: node --test --test-concurrency=1 internal/gui/tests/sidebar-edge-fade.test.cjs
+        run: |
+          node --test --test-concurrency=1 internal/gui/tests/sidebar-edge-fade.test.cjs
+          node --test --test-concurrency=1 internal/gui/tests/panel-routing-balance.test.cjs
       - name: Provider interactions and screenshot regression
         if: matrix.suite == 'policy'
         timeout-minutes: 6
@@ -400,7 +402,6 @@ jobs:
               internal/gui/tests/menu-input-scroll.test.cjs
             ) ;;
             upstream) files=(
-              internal/gui/tests/panel-routing-balance.test.cjs
               internal/gui/tests/wallpaper-ground.test.cjs
               internal/gui/tests/find-here.test.cjs
               internal/gui/tests/library-some-agents.test.cjs

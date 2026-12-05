@@ -108,8 +108,9 @@ history, routing savings in the chosen currency, group token trends,
 in-flight-number repainting, sixty-request retention, panel balance and
 wallpaper grounds, and touch-card controls. The
 shared navigation-error helper has no-browser regressions in the static job. The sidebar edge test runs
-first, in its own five-minute upstream-job step, so its screenshot/input
-path is checked before long suites and an input stall fails early. It captures
+first, in a five-minute upstream-job step, followed by the panel's font-width
+check. Both paths are checked before long suites, so input stalls and clipped
+provider identities fail early. It captures
 the viewport and samples the same bottom-edge pixels in a canvas. After the
 snapshot, keyboard activation closes Settings without sending pointer input
 through the masked scroller; mask, ink and fit assertions remain unchanged.
@@ -124,7 +125,8 @@ and computed paint styles are kept on a mismatch. The suite also checks name mas
 marks and proxy selection at first sign-in. Token figures are checked with
 an enlarged German font as well, so the no-clipping check does not depend on
 Windows and Linux sharing font metrics. The panel's balanced-wire check also
-uses an enlarged provider name, keeping its computer whole before its account. The strict menu-scroll fixture supplies
+uses an enlarged provider name. Both wire gaps are derived from the actual
+font's natural name widths, keeping the computer whole before the account. The strict menu-scroll fixture supplies
 the imported token-statistics read without allowing unknown API calls. Static
 model-picker guards distinguish model selection from catalog-price and media-kind
 metadata menus; an unregistered model picker still fails the guard.

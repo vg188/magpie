@@ -2341,9 +2341,20 @@ func (s *Server) listModels(w http.ResponseWriter, r *http.Request) {
 					at, bare := provider.OnlyBare(shown, bares)
 					was := labels
 					rows, labels = make([]provider.Entry, len(at)), make([]string, len(at))
+					// Cindy files a row under the maker its id names
+					// (wH in its app: the part before the slash, else
+					// deepseek-*, gpt-* …, else a nameless 对话), so a
+					// routing group listed by a bare id, basic or the
+					// deepseek-v4-pro of auto/deepseek-v4-pro, sat among
+					// one maker's models and no row read as a group
+					// (jnetuuuuu on X). There it keeps the id it is
+					// routed by, group/basic or auto/deepseek-v4-pro,
+					// which a request reaches the group by too, and
+					// still stands for the rows the bare id stood for
+					keepGroups := agent == "cindy"
 					for i, j := range at {
 						rows[i], labels[i] = shown[j], was[j]
-						if bare[i] != "" {
+						if bare[i] != "" && !(keepGroups && shown[j].Group != "") {
 							ids[i] = bare[i]
 						}
 					}
@@ -2887,6 +2898,12 @@ func (s *Server) handle(from provider.Protocol) http.HandlerFunc {
 			return
 		}
 		noteAsked(r.Context(), model)
+		// agy set to a model magpie doesn't serve, falling back to
+		// another one (agyFellBack)
+		if why := agyFellBack(r, model); why != "" {
+			writeError(w, from, 400, why)
+			return
+		}
 		// service_tier "fast", Codex's older word for its Fast, in the
 		// word Codex sends it in (fastTier, Archivemylife on X)
 		if from == provider.Responses || from == provider.Chat {
@@ -4573,10 +4590,24 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			letSlowAsk(slowAsk)
 		}
 	}()
+	// what a try of a provider with a budget holds of it (budgetTake),
+	// let go once the try's call is in the usage log: as the next
+	// candidate is asked, its row written, or as the request ends, after
+	// its record
+	var budgetLet func()
+	defer func() {
+		if budgetLet != nil {
+			budgetLet()
+		}
+	}()
 	for i := 0; i < len(cands); i++ {
 		if failedRow != nil {
 			failedRow()
 			failedRow = nil
+		}
+		if budgetLet != nil {
+			budgetLet()
+			budgetLet = nil
 		}
 		if nearDone != nil {
 			nearDone()
@@ -4864,6 +4895,36 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 				if from == provider.Anthropic && !kept.sent && i == 0 && len(all) == 1 && len(pl.capped) == 0 && len(pl.held) == 0 {
 					msg = quotaResetHint(msg, cappedQuotaResetBack(ws, time.Now()))
 				}
+				failTo(w, kept, from, 429, msg)
+				break
+			}
+		}
+		if c.p.Account == nil && len(c.p.BudgetsOn()) > 0 {
+			// a provider's budget is checked again as its try begins, the
+			// tries under way counted: tries planned together, or a long
+			// wait since, could take it past (provider_budget.go). Held,
+			// it goes as one at its budget at plan time does
+			let, h := budgetTake(c.p, c.model, int64(len(body)), time.Now())
+			if h == nil {
+				budgetLet = let
+			} else {
+				c.capped = h
+				ws := barredOf([]candidate{c}, c.p, false, from, nil)
+				msg, back := cappedError(call.Model, ws, time.Now())
+				skipped = append(skipped, c.label()+": "+msg)
+				if i < len(cands)-1 {
+					continue
+				}
+				if other != nil {
+					call.Status, call.Error, call.Usage.ErrType = other.Status, other.Error, other.errType
+					s.trace.update(tr, func(t *Route) { t.Fail = toldFail(other) })
+					failTo(w, kept, from, call.Status, call.Error)
+					break
+				}
+				if d := time.Until(back); d > 0 && !kept.sent {
+					w.Header().Set("Retry-After", strconv.Itoa(int(d.Seconds())+1))
+				}
+				call.Status, call.Error = 429, cappedRecord(ws)
 				failTo(w, kept, from, 429, msg)
 				break
 			}
@@ -7223,6 +7284,15 @@ func (s *Server) attempt(w http.ResponseWriter, r *http.Request, from provider.P
 	// (nameless_calls.go, #7565), relayed or translated.
 	if from == provider.Responses {
 		body = namelessItemsOut(body)
+		// a side turn magpie answers by a model it chose (a title, a
+		// description, a summary, a commit message, a prediction) offers
+		// none of the thread's tools, which a model called or answered
+		// with no message over (#6910, #9096); one sent in Codex's own
+		// shape (a ChatGPT account, a relay taking it as sent) goes as
+		// Codex sent it (sideToolsKept)
+		if keep, side := sideTools(r.Context()); side && !sideToolsKept(p, r.Header, model) {
+			body = codexSideBody(body, keep)
+		}
 	}
 	// Native ChatGPT accounts accept standalone tool outputs themselves.
 	if from == provider.Responses && (p.Account == nil || p.Account.Agent != "codex") {
@@ -8709,6 +8779,11 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 	if proto != provider.Anthropic {
 		body = s.withoutRefused(p.ID, proto, body)
 	}
+	// a sampling parameter the model turned away by name before, on any
+	// API (samplingFields)
+	if drop := s.samplingTurnedAway(p.ID, model); len(drop) > 0 {
+		body = withoutFields(body, drop...)
+	}
 	// a member of Codex's passthrough the upstream turned away before
 	// (passthrough_refused.go)
 	body = s.withoutRefusedPassthrough(p.ID, proto, body)
@@ -8996,6 +9071,10 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 			return res.StatusCode, providerError(p, res.Status, b), false
 		}
 		fs := refusedOptional(res.StatusCode, b, body)
+		// and a sampling parameter the model turned away by name (Copilot's
+		// Auto pick, plugins#2053), remembered for the model alone
+		ss := refusedSampling(res.StatusCode, b, body)
+		fs = append(fs, ss...)
 		// and an earlier turn's thinking sent back inside messages, which
 		// DeepSeek and Kimi want and a stricter vendor turns away (#494)
 		var ms []string
@@ -9150,7 +9229,12 @@ func (s *Server) passthrough(w http.ResponseWriter, r *http.Request, p provider.
 			}
 			continue
 		}
-		refused = append(refused, fs...)
+		for _, f := range fs {
+			if slices.Contains(ss, f) {
+				f = samplingFieldRefused(f, model)
+			}
+			refused = append(refused, f)
+		}
 		body = withoutFields(body, fs...)
 		for _, f := range ms {
 			refused = append(refused, messageField(f))
@@ -10299,6 +10383,20 @@ func (s *Server) forwardTranslated(ctx context.Context, p provider.Provider, to 
 		} else if req.Format != nil && to != provider.Anthropic && !s.fits(p.ID, schemaRefused(model), to) {
 			req = req.asObject()
 		}
+		if drop := s.samplingTurnedAway(p.ID, model); len(drop) > 0 && (req.Temp != nil || req.TopP != nil) {
+			// a sampling parameter the model turned away by name before
+			// (samplingFields)
+			r := *req
+			for _, f := range drop {
+				switch f {
+				case "temperature":
+					r.Temp = nil
+				case "top_p":
+					r.TopP = nil
+				}
+			}
+			req = &r
+		}
 		if req.LastIsTurn && !req.Resume && req.endsWithAssistant() && !s.fits(p.ID, prefillRefused(model), to) {
 			// a model that takes no prefill is asked to answer after the
 			// client's last, assistant, message (prefill.go, #1447)
@@ -10600,6 +10698,16 @@ func (s *Server) forwardTranslated(ctx context.Context, p provider.Provider, to 
 			r := *req
 			r.Temp, r.TopP = nil, nil
 			req = &r
+			continue
+		}
+		if ss := refusedSampling(res.StatusCode, b, body); len(ss) > 0 {
+			// a sampling parameter the model turns away by name (Copilot's
+			// Auto pick, plugins#2053): asked again without it, and so
+			// from then on for this model alone (samplingFields)
+			log.Printf("gateway: %s turned away %s for %s (%d); sent without it from now on", p.ID, strings.Join(ss, ", "), model, res.StatusCode)
+			for _, f := range ss {
+				s.markUnfit(p.ID, samplingFieldRefused(f, model), to)
+			}
 			continue
 		}
 		if to == provider.Anthropic && req.ThinkOff && res.StatusCode == http.StatusBadRequest && refusesThinkingOff(b) {
@@ -11146,6 +11254,48 @@ var optionalFields = []string{"store", "metadata", tierField, cacheKeyField, "pr
 // unsupported. An invalid value must reach the client without dropping the
 // field or caching it as unsupported for later requests.
 func refusedOptional(status int, msg, body []byte) []string {
+	return refusedFields(status, msg, body, optionalFields)
+}
+
+// samplingFields are the sampling parameters a model can turn away by
+// name, as Copilot's Auto pick does: "Unsupported parameter: 'temperature'
+// is not supported with this model." (plugins#2053, AlanWu-lab). Where an
+// optional field is remembered for the whole provider, one of these is
+// remembered for the model alone (samplingFieldRefused): Copilot's Claude
+// models take temperature, its GPT ones don't.
+var samplingFields = []string{"temperature", "top_p"}
+
+// refusedSampling lists the sampling fields an upstream turned body away
+// for as unsupported, read as refusedOptional reads the optional ones: a
+// value's refusal ("Unsupported value: 'temperature' does not support 0")
+// is not one.
+func refusedSampling(status int, msg, body []byte) []string {
+	return refusedFields(status, msg, body, samplingFields)
+}
+
+// samplingFieldRefused is the name a model's refusal of a sampling field
+// is remembered under in unfit.
+func samplingFieldRefused(field, model string) string { return "sampling " + field + "\x00" + model }
+
+// samplingTurnedAway lists the sampling fields model turned away on the
+// provider before, on whichever API: the field is the model's, not the
+// API's.
+func (s *Server) samplingTurnedAway(providerID, model string) []string {
+	var out []string
+	for _, f := range samplingFields {
+		for _, proto := range []provider.Protocol{provider.Chat, provider.Responses, provider.Anthropic} {
+			if !s.fits(providerID, samplingFieldRefused(f, model), proto) {
+				out = append(out, f)
+				break
+			}
+		}
+	}
+	return out
+}
+
+// refusedFields lists those of fields that body carries and the upstream
+// explicitly rejects as unsupported.
+func refusedFields(status int, msg, body []byte, fields []string) []string {
 	if !badRequest(status) {
 		return nil
 	}
@@ -11158,7 +11308,7 @@ func refusedOptional(status int, msg, body []byte) []string {
 		fault = string(msg)
 	}
 	var out []string
-	for _, f := range optionalFields {
+	for _, f := range fields {
 		if _, ok := m[f]; !ok {
 			continue
 		}

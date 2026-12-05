@@ -7,6 +7,7 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/yetone/magpie/internal/gateway"
 	"github.com/yetone/magpie/internal/mcpauth"
@@ -255,6 +256,22 @@ func syncSteps(all, gone []*Target, b *backups, res *Result) []func(*Library) {
 // change: held for the whole sync, through every agent's skills, the
 // first operations after opening magpie took seconds (#1624, Hipple).
 // It lets go after each agent's part, for whatever waits to go first.
+// resyncs are the syncs resync started that haven't ended: a test waits
+// them out before its folder and environment go, or one still writing
+// into .config/magpie fails its TempDir's removal (#9117)
+var resyncs sync.WaitGroup
+
+// resync syncs in the background, after what why names
+func resync(why string) {
+	resyncs.Add(1)
+	go func() {
+		defer resyncs.Done()
+		if _, err := Sync(); err != nil {
+			log.Printf("library: syncing after %s: %v", why, err)
+		}
+	}()
+}
+
 func Sync() (*Result, error) {
 	// a plugin's tools, a server of their own (plugin_tools.go)
 	if _, err := adoptPluginTools(); err != nil {
@@ -587,6 +604,11 @@ type AgentView struct {
 	MustCopy bool     `json:"mustCopy,omitempty"`
 	CopyWhy  string   `json:"copyWhy,omitempty"`
 	CopyWith []string `json:"copyWith,omitempty"`
+	// AccountSkills, for Claude Desktop, is that it was signed in to a
+	// claude.ai account where magpie gives it skills, and not on a gateway
+	// (its 3p mode) anywhere: Desktop's Skills settings then list only the
+	// account's skills, never a local one (desktopListsLocal)
+	AccountSkills bool `json:"accountSkills,omitempty"`
 	// Gone: not installed here any more, and listed only for what magpie
 	// gave it to be taken out (held); it is given nothing new
 	Gone bool `json:"gone,omitempty"`
@@ -899,11 +921,7 @@ func readView(problems []Problem, kind readKind) (*View, error) {
 		if err := l.save(); err != nil {
 			return nil, err
 		}
-		go func() {
-			if _, err := Sync(); err != nil {
-				log.Printf("library: syncing after plugin tools: %v", err)
-			}
-		}()
+		resync("plugin tools")
 	}
 	// the agents are found once for the whole read: finding them looks
 	// through every agent's folders, in WSL too (#1624)
@@ -936,6 +954,7 @@ func readView(problems []Problem, kind readKind) (*View, error) {
 				}
 			}
 			av.CopyWhy, av.CopyWith = l.copyWhy(t, sharers)
+			av.AccountSkills = len(t.Desktop) > 0 && !slices.ContainsFunc(t.Desktop, desktopListsLocal)
 			if av.MustCopy || av.CopyWhy == copyShared {
 				av.How = HowCopy
 			}

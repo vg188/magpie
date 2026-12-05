@@ -93,7 +93,7 @@ jobs:
           node --check internal/gui/tests/sidebar-edge-fade.test.cjs
           node --check internal/gui/assets/updatesource.js
           node --check internal/gui/tests/provider-pass-errors.test.cjs
-          node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs internal/gui/tests/i18n-en-no-cjk.test.cjs
+          node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs internal/gui/tests/i18n-en-no-cjk.test.cjs internal/gui/tests/reader-pageerror.test.cjs
       - name: Mutation anchors match synchronized source (no compilation)
         if: always() && !cancelled()
         run: |
@@ -325,6 +325,11 @@ jobs:
               internal/gui/tests/update-mirror.test.cjs
             ) ;;
             policy) files=(
+              internal/gui/tests/account-disabled.test.cjs
+              internal/gui/tests/account-make-first.test.cjs
+              internal/gui/tests/account-remove-in-use.test.cjs
+              internal/gui/tests/budget.test.cjs
+              internal/gui/tests/provider-groups.test.cjs
               internal/gui/tests/claude-lean-prompt-setting.test.cjs
               internal/gui/tests/claude-risk.test.cjs
               internal/gui/tests/key-rate-closed.test.cjs
@@ -340,6 +345,11 @@ jobs:
               internal/gui/tests/provider-detect-draft.test.cjs
             ) ;;
             routing) files=(
+              internal/gui/tests/gallery-skeleton.test.cjs
+              internal/gui/tests/routing-group-credits-first.test.cjs
+              internal/gui/tests/routing-group-mask-name.test.cjs
+              internal/gui/tests/routing-saved-currency.test.cjs
+              internal/gui/tests/routing-saved-side-toggle.test.cjs
               internal/gui/tests/gallery-classifier.test.cjs
               internal/gui/tests/group-history.test.cjs
               internal/gui/tests/group-replay.test.cjs
@@ -380,6 +390,15 @@ jobs:
               internal/gui/tests/menu-input-scroll.test.cjs
             ) ;;
             upstream) files=(
+              internal/gui/tests/find-here.test.cjs
+              internal/gui/tests/library-some-agents.test.cjs
+              internal/gui/tests/mask-title-redrawn.test.cjs
+              internal/gui/tests/note-labels.test.cjs
+              internal/gui/tests/paseo-claude-menu.test.cjs
+              internal/gui/tests/plugin-pages-fold.test.cjs
+              internal/gui/tests/tall-field-hint.test.cjs
+              internal/gui/tests/usage-reset-hint.test.cjs
+              internal/gui/tests/usage-unpriced-pick.test.cjs
               internal/gui/tests/library-chosen-agents.test.cjs
               internal/gui/tests/library-found-twin-icon.test.cjs
               internal/gui/tests/library-instr-fold.test.cjs

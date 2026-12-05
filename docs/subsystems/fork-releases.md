@@ -100,7 +100,10 @@ check uses the matrix engine too, so neither browser job launches an uninstalled
 second browser.
 Upstream page regressions cover model/key names and picks, remote local models,
 sidebars and panels, Sessions and Usage scopes, forwarded artifacts, privacy,
-shared instructions and Library plugin updates. The sidebar edge test runs
+shared instructions and Library plugin updates. Imported regressions also cover
+provider budgets, account controls, decision-classifier drafts, empty-list
+history, routing savings in the chosen currency and touch-card controls. The
+shared navigation-error helper has no-browser regressions in the static job. The sidebar edge test runs
 first, in its own five-minute upstream-job step, so its screenshot/input
 path is checked before long suites and an input stall fails early. It captures
 the viewport and samples the same bottom-edge pixels in a canvas. After the

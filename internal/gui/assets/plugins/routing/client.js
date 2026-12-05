@@ -23,7 +23,7 @@ magpie.plugin("routing", (ctx) => {
     <div class="row-head"><span class="label" data-t>Routing</span><span class="rt-livedot" aria-hidden="true"></span><span class="note" data-t>live, as the gateway decides</span><span class="grow"></span>
       <button class="text rt-togroups" type="button" id="rtToGroups" data-feature="groups"><span data-t>Routing groups</span> ›</button>
       <button class="text rt-toset" type="button" id="rtToSet"><span data-t>Settings</span> ›</button>
-      <button class="text rt-mask" id="rtMask" aria-pressed="false" data-tt="Mask the accounts on every page — email addresses, account names, and the names and addresses you gave providers — for a screenshot to share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.5 0 10 8 10 8a17.6 17.6 0 0 1-2.2 3.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/></svg><span data-t>Hide accounts</span></button></div>
+      <button class="text rt-mask" id="rtMask" aria-pressed="false" data-tt="Mask the accounts on every page — email addresses, account names, and the addresses you gave providers — for a screenshot to share"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.2A10.4 10.4 0 0 1 12 4c6.5 0 10 8 10 8a17.6 17.6 0 0 1-2.2 3.2M6.6 6.6C3.9 8.4 2 12 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.4-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2M2 2l20 20"/></svg><span data-t>Hide accounts</span></button></div>
     <section class="rt" id="rt"></section>
     <div class="rt-more" id="rtMore"></div>
 `,
@@ -758,8 +758,14 @@ function routingPage(part) {
   const exactN = (n) => fmtN(n) == String(n) ? "" : ledNum(n);
   const count = (n) => Object.assign(el("small", "", fmtN(n)), { title: exactN(n) });
   const tokens = (n) => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e3 ? (n / 1e3).toFixed(1) + "k" : String(Math.round(n));
-  // usd is an estimate in US dollars: cents for a dollar or more, else to the tenth of a cent
-  const usd = (v) => "$" + (v >= 1 ? v.toFixed(2) : v.toFixed(3));
+  // usd is an estimate, read in US dollars and said in Settings' currency
+  // as a sum across providers is (costInYuan with none: a group's calls,
+  // or staying against moving, span providers): cents for a whole one or
+  // more, else to the tenth of a cent
+  const usd = (v) => {
+    const y = costInYuan(), n = y ? v * fx.rate : v;
+    return (y ? "¥" : "$") + (n >= 1 ? n.toFixed(2) : n.toFixed(3));
+  };
   const pct = (n) => Math.round(n) + "%";
   // an account's window as Settings' allowance display has it, how much is
   // used or how much is left, the bar filling with the same (#602)
@@ -939,12 +945,32 @@ function routingPage(part) {
   // reads by the name the account has now, one from before a rename too
   // (plugins#310: a renamed Kiro account kept its old name on requests
   // made after). Requests are still told apart by that vendor's name.
-  const userShown = (provider, user) => user && accountShownOf(providers?.providers?.find((p) => p.id === provider), user) || user;
-  // whoShown is the account or key a weighed one is: an account by its
-  // name of the user's own; a key's name is already the user's
-  const whoShown = (w) => w.kind === "account" ? userShown(w.provider, w.who) : w.who;
+  const userShown = (provider, user) => user && shownText(provider, user) || user;
+  // keyRef is the key a weighed key is (its id is provider#key, a
+  // provider's only key its id alone)
+  const keyRef = (w) => { const i = String(w.id || "").lastIndexOf("#"), ks = provById(w.provider)?.keyList; return i >= 0 ? w.id.slice(i + 1) : ks?.length === 1 ? ks[0].id : ""; };
+  // whoShown is the account or key a weighed one is, as the user named it
+  // now (shownOf): a key by its name, which a rename after the request
+  // changes too, else by what the trace kept (the name then, or the mask)
+  const whoShown = (w) => w.kind === "account" ? userShown(w.provider, w.who) : w.kind === "key" ? shownText(w.provider, "", keyRef(w), w.who) || w.who : w.who;
+  // idShown names what a rest or a try kept by id alone (provider@user,
+  // provider#key, provider) as whoShown would
+  // (RestParts in internal/provider: the first mark ends the provider's id,
+  // the first "/" after it the account or key, a model after that)
+  const idShown = (id) => {
+    const s = String(id || ""), m = s.search(/[@#/]/);
+    if (m <= 0) return provById(s)?.name || s;
+    const pid = s.slice(0, m), [who, ...model] = s.slice(m + 1).split("/"), md = model.length ? " · " + model.join("/") : "";
+    if (s[m] === "@") return userShown(pid, who) + md;
+    if (s[m] === "#") return (shownText(pid, "", who) || who) + md;
+    return (provById(pid)?.name || pid) + " · " + s.slice(m + 1);
+  };
   // whoOnly names a seat under a heading that already names its provider
   const whoOnly = (w) => w.kind === "provider" ? w.name : whoShown(w);
+  // whoOwn: the seat goes by the name the user gave it (an account's, a
+  // key's), which Hide accounts leaves in sight (.own-name)
+  const whoOwn = (w) => w.kind === "account" ? !!(w.who && accountNameOf(provById(w.provider), w.who))
+    : w.kind === "key" && !!keyOf(provById(w.provider), keyRef(w))?.name;
   // where names one as a place a request went: the provider, and the
   // account or key when it has one and it isn't named as the provider
   const where = (w) => { const n = w.name || w.provider, s = w.kind !== "provider" && w.who && whoShown(w); return s && s !== n ? `${n} · ${s}` : n; };
@@ -1043,6 +1069,9 @@ function routingPage(part) {
       // the vendor restricted the account itself (#1849): only its lifting,
       // which the vendor's appeal asks for, brings it back
       case "restricted": return t("The vendor restricted the account: it rests {d}, as only the vendor lifting the restriction brings it back. Appeal with the vendor; once it's lifted, try it again here", { d });
+      // disabled for the vendor's terms (Google's ToS suspension): out
+      // until the user tries it again or removes it, no time to wait out
+      case "disabled": return t("{vendor} disabled the account for its terms: it stays out until you try it again here or remove it. Appeal with {vendor} first", { vendor: rest.vendor || t("the vendor") });
       // an Azure key that answered before, refused 401: its subscription
       // disabled till its credit renews, asked in the background
       case "suspended": return t("Its key answered before, so the vendor has most likely suspended it (an Azure subscription out of credit): checked in the background, back as soon as it answers");
@@ -1424,7 +1453,7 @@ function routingPage(part) {
   function affWhy(r, lead) {
     const a = r.affinity;
     if (!a) return null;
-    const lw = r.order.find((x) => x.id === a.last), last = lw ? who(lw) : a.last;
+    const lw = r.order.find((x) => x.id === a.last), last = lw ? who(lw) : idShown(a.last);
     const routing = r.group ? r.group.routing : r.order[0]?.routing;
     const ago = known0(a.at) ? dur(at(r.time) - at(a.at)) : "";
     // kept where its cache is, though the turn's rule names another
@@ -1795,7 +1824,7 @@ function routingPage(part) {
     const card = () => {
       const box = el("div", "rt-done");
       const model = w ? (tr.auto?.length ? `${w.model} → ${tr.auto[tr.auto.length - 1].model}` : w.model) : tr.model || "";
-      box.append(el("b", "who", w ? who(w) : tr.id), el("span", "mdl", model || ""), el("span", "effort-of", tr.effort || ""));
+      box.append(el("b", "who", w ? who(w) : idShown(tr.id)), el("span", "mdl", model || ""), el("span", "effort-of", tr.effort || ""));
       const v = speedOf(r, tr.ms, tr.ttft, tr.firstText, tr.flow, tr.firstReasoning || 0, tr.reasoningHidden || false);
       const { prompt, read } = promptOf(r);
       for (const [value, label] of [
@@ -1972,7 +2001,7 @@ function routingPage(part) {
 
   function trySaid(r, i) {
     const tr = r.tries[i], w = tried(r, tr), agent = agentName(r.agent);
-    let name = w ? `${who(w)} (${w.model})` : tr.id;
+    let name = w ? `${who(w)} (${w.model})` : idShown(tr.id);
     // Copilot's Auto: the model it picked last, which this try went as
     if (w && tr.auto?.length) name = `${who(w)} (${w.model} → ${tr.auto[tr.auto.length - 1].model})`;
     if (tr.effort && tr.fail !== "prompt") name += " " + t("at {level} reasoning", { level: tr.effort });
@@ -3158,7 +3187,7 @@ function routingPage(part) {
     const li = el("li"), b = el("b");
     b.append(icon(w.icon || (w.preset ? w.preset : "generic")));
     // a key's row is headed by its provider's name (prov), set in rebuild
-    const prov = el("span", "prov", ""), name = el("span", "who", whoOnly(w));
+    const prov = el("span", "prov", ""), name = el("span", "who" + (whoOwn(w) ? " own-name" : ""), whoOnly(w));
     // the provider's name heads the card; a row names what differs
     const sub = el("span", "", rowSub(w, false, false));
     b.append(prov, name, " ", sub, el("code", "mdl", w.fixed ? `${w.model}:${w.fixed}` : w.model));
@@ -3186,7 +3215,7 @@ function routingPage(part) {
     const wn = el("div", "wins");
     li.append(el("i", "dot"), b, st, bar, tg, wn);
     li.title = w.id;
-    return { li, wire: path(), st, bi, tg, wn, w, provEl: prov, subEl: sub };
+    return { li, wire: path(), st, bi, tg, wn, w, provEl: prov, subEl: sub, nameEl: name, nameWas: name.textContent };
   }
   // keyLed: a key's row is headed by its provider's name, the key's
   // after it, muted: a key's name is often only its masked secret
@@ -3352,6 +3381,12 @@ function routingPage(part) {
     for (const id of ids) {
       const row = rows.get(id), folded = foldOf.has(id), led = keyLed(row.w, folded);
       setText(row.provEl, led ? row.w.name || row.w.provider : "");
+      // the name as it is now: a rename after the row was made shows.
+      // Written only when it changed, as Hide accounts masks what is in
+      // the element and an unchanged write would undo its mask
+      const nm = whoOnly(row.w);
+      if (nm !== row.nameWas) row.nameEl.textContent = row.nameWas = nm;
+      row.nameEl.classList.toggle("own-name", whoOwn(row.w));
       setText(row.subEl, rowSub(row.w, !led && provsOf.get(whoOnly(row.w))?.size > 1, folded));
       row.li.classList.toggle("keyled", led);
     }
@@ -5571,7 +5606,9 @@ function routingPage(part) {
     // with plenty left)
     if (w.kind === "key" || w.kind === "provider") {
       const mine = quotas.filter((q) => !q.from && !q.kind && q.provider === w.provider && (q.windows?.length || q.error));
-      const same = mine.filter((q) => (q.user || "") === (w.who || ""));
+      // by the key's fingerprint where the card has it (a rename leaves the
+      // card's user and the trace's who apart), else by the name
+      const kr = keyRef(w), same = mine.filter((q) => q.key && kr ? q.key === kr : (q.user || "") === (w.who || ""));
       return same.length === 1 ? same[0] : mine.length === 1 && !mine[0].user ? mine[0] : null;
     }
     if (w.kind !== "account") return null;
@@ -5816,7 +5853,7 @@ function routingPage(part) {
     }
     const out = [];
     for (const q of cards) {
-      const who = cards.length > 1 && q.user ? q.user + ": " : "";
+      const who = cards.length > 1 && q.user ? quotaShown(q).text + ": " : "";
       for (const x of familyWindows(q.windows) || []) {
         out.push({ text: who + winName(x) + " " + quotaText(x) + (x.resetsAt ? " · " + resetInText(new Date(x.resetsAt)) : "") });
       }
@@ -7051,8 +7088,14 @@ function routingPage(part) {
     renderPanel();
   }
   new MutationObserver(words).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
-  // a count follows Settings' number units, the panel's "today" with it
-  document.addEventListener("magpie-costs-changed", () => { steady(renderHist); renderPanel(); });
+  // a count follows Settings' number units, the panel's "today" with it;
+  // a group's week (savingLine) follows its currency, drawn again as
+  // askSavings draws it: not under an open editor or a field in use
+  document.addEventListener("magpie-costs-changed", () => {
+    steady(renderHist);
+    renderPanel();
+    if (!gEdit && !gsec.contains(document.activeElement)) renderGroups();
+  });
 
   // ---------- routing groups ----------
   // The groups agents can pick as one model (group/<id>): the user's, and
@@ -7869,11 +7912,15 @@ function routingPage(part) {
   // planFigure: a provider's figure on a group's row (groupQuota), as
   // the Routing page has its accounts: the bar is the plan's window
   // (planWindow: its credits, else its longest), and the words are every
-  // window in one short run (winsSay), one used up named first with when
-  // it is back (chen on Discord: "5h 0% left" beside "Weekly 9.1% left"
-  // and "10,201.61 / 13,630 credits left", a different window each row);
-  // the bar's own window used up is its empty bar and its figure. A
-  // wallet says its balance with no bar. Null with nothing to say.
+  // window in one short run (winsSay), one used up named after them with
+  // when it is back (chen on Discord: "5h 0% left" beside "Weekly 9.1%
+  // left" and "10,201.61 / 13,630 credits left", a different window each
+  // row). What is left, the number the bar shows, comes first, as the
+  // Routing page's rows and folds say it (chen in #help, v0.1.5692:
+  // "5h used up · Weekly used up · back in 3 d" read ahead of "3.94 / 20
+  // credits left"); the bar's own window used up is its empty bar and its
+  // figure. A wallet says its balance with no bar. Null with nothing to
+  // say.
   function planFigure(ws) {
     const has = ws.filter((w) => !w.text && !w.unlimited && (w.limit > 0 || w.used != null));
     if (has.length) {
@@ -7882,7 +7929,7 @@ function routingPage(part) {
       // (or the shortest, barShort, as barWindow)
       const w = has.reduce((a, b) => { const ha = windowHours(a), hb = windowHours(b); return (barShort ? hb < ha : hb > ha) || (hb === ha && leftOf(b) < leftOf(a)) ? b : a; });
       const out = has.filter((x) => x !== w && usedUp(x));
-      const text = [...out.map(spentSay), winsSay(has.filter((x) => !out.includes(x)))].filter(Boolean).join(" · ");
+      const text = [winsSay(has.filter((x) => !out.includes(x))), ...out.map(spentSay)].filter(Boolean).join(" · ");
       return { w, fill: Math.round(100 * leftOf(w)), text };
     }
     const bal = ws.find((w) => w.balance != null);
@@ -8347,16 +8394,22 @@ function routingPage(part) {
     ["classifyPrompt", "Classifier prompt"], ["classifyImage", "Images"], ["review", "Review"], ["accounts", "Accounts", "list"], ["keys", "Gateway keys", "list"],
     ["redact", "Masking"], ["fast", "Fast", "list"], ["ultra", "Ultra", "list"], ["off", "Turned off", "list"], ["weights", "Weights"], ["effortMaps", "Reasoning maps"],
     ["family", "Family"], ["template", "Template"]];
-  // a field of a version as words; "" is not set
-  function histVal(g, k) {
-    const v = g[k];
+  // a field of a version as words; "" is not set. A list is a list of
+  // words, [] when not set: a version comes from groups/history as Go
+  // wrote it, not through groupsFrom, so a list Go leaves out when empty
+  // (omitempty: match, levels, accounts, keys…) is missing, and a
+  // version that adds or removes one is told apart item by item too
+  // (#9083, ManTouMT)
+  function histVal(g, k, list) {
+    const v = g[k], xs = Array.isArray(v) ? v : [];
     // a member by its provider and model, its own reasoning and account
     // too: the same model on two accounts is two members
     const ml = (id) => memberLabel({}, id);
-    if (k === "members" || k === "off" || k === "fast" || k === "ultra" || k === "classifierMore") return (v || []).map(ml);
+    if (k === "members" || k === "off" || k === "fast" || k === "ultra" || k === "classifierMore") return xs.map(ml);
     if (k === "classifier") return v ? ml(v) : "";
     if (k === "pick") return g.routing === "rules" ? v ? ml(v) : t("Reject request") : "";
-    if (k === "rules") return (v || []).map((r) => ruleLine(r, ml));
+    if (k === "rules") return xs.filter((r) => r && typeof r === "object").map((r) => ruleLine(r, ml));
+    if (list) return xs.map(String);
     if (k === "routing") return t((GROUP_ROUTE_OPTS.find(([id]) => id === (v || "")) || ["", v])[1]);
     if (k === "affinity") return t((AFF_OPTS.find(([id]) => id === (v || "")) || ["", v])[1]);
     if (k === "sink") return g.sink ? t("On") : g.noSink ? t("Off") : "";
@@ -8369,7 +8422,7 @@ function routingPage(part) {
   function histDiff(a, b) {
     const out = [];
     for (const [k, label, list] of HIST_FIELDS) {
-      const x = histVal(a, k), y = histVal(b, k);
+      const x = histVal(a, k, list), y = histVal(b, k, list);
       if (JSON.stringify(x) === JSON.stringify(y)) continue;
       if (list) {
         const added = y.filter((v) => !x.includes(v)), removed = x.filter((v) => !y.includes(v));
@@ -9516,7 +9569,7 @@ function routingPage(part) {
     const parts = [];
     const none = (s) => el("div", "note rt-gal-none", s);
     if (gComm.err && !gComm.list) parts.push(none(t("Couldn't reach usemagpie.ai: {error}", { error: gComm.err })));
-    else if (!gComm.list) parts.push(none(t("Loading…")));
+    else if (!gComm.list) parts.push(galSkeleton());
     else if (!gComm.list.length) parts.push(none(t(gComm.q ? "No shared group matches" : "No group is shared yet")));
     else {
       // each card drawn once and kept, so a page coming in adds below the
@@ -9544,6 +9597,25 @@ function routingPage(part) {
       near.disconnect();
       if (galMore.isConnected && !gComm.busy) near.observe(galMore);
     }
+  }
+  // galSkeleton: the cards' shapes while the first page is on its way,
+  // each part where a card puts it, so the list takes their place
+  // without the page jumping
+  function galSkeleton() {
+    const box = el("div", "rt-gal-cards rt-gal-sk");
+    box.setAttribute("role", "status");
+    box.setAttribute("aria-busy", "true");
+    box.setAttribute("aria-label", t("Loading…"));
+    const bar = (cls) => el("span", "skeleton " + cls);
+    for (let i = 0; i < 8; i++) {
+      const card = el("div", "rt-gal-skcard");
+      card.setAttribute("aria-hidden", "true");
+      const hd = el("div", "hd");
+      hd.append(bar("sk-title"), bar("sk-like"));
+      card.append(hd, bar("sk-by"), bar("sk-line"), bar("sk-line short"), bar("sk-facts"));
+      box.append(card);
+    }
+    return box;
   }
   // likeButton: ♥ and how many like it; a click likes or unlikes it
   function likeButton(c) {

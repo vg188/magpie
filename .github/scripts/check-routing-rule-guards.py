@@ -101,6 +101,11 @@ CASES = [
             'if custom && !hw.passing && !hw.ended && (hw.code() >= 400',
             'if custom && !lastCut && !hw.passing && !hw.ended && (hw.code() >= 400'),
     }, "^TestCustomRetryRuleModeFirstTokenPolicy$/^(pass|fallback)$", "first-token timeout bypassed the provider policy"),
+    ("last-token-brief-handover", {
+        "internal/gateway/gateway.go": lambda s: replace(s,
+            'if last && !hw.budgeted && hw.mayAskAgain() && !routedThere(hw.header) &&',
+            'if false && last && !hw.budgeted && hw.mayAskAgain() && !routedThere(hw.header) &&'),
+    }, "^TestGroupSlowMemberAsksTheMemberLeftOut$", "a slow, b resting for a moment:"),
     ("rule-mode-key-routing", {
         "internal/gateway/key_routing.go": lambda s: replace(s,
             " || g.Routing == provider.RuleMode:", ":"),
@@ -171,7 +176,9 @@ for name, mutations, pattern, expected in CASES:
         (LOGS / f"{name}.log").write_text(result.stdout, encoding="utf-8")
         print(f"--- {name}: expected behavioral failure ---", flush=True)
         print(result.stdout, flush=True)
-        if result.returncode == 0 or not re.search(r"FAIL: TestCustomRetry", result.stdout) or expected not in result.stdout:
+        # The imported handover case keeps its original name and assertions.
+        failure = r"FAIL: TestGroupSlowMemberAsksTheMemberLeftOut" if name == "last-token-brief-handover" else r"FAIL: TestCustomRetry"
+        if result.returncode == 0 or not re.search(failure, result.stdout) or expected not in result.stdout:
             raise AssertionError(f"{name}: mutation did not produce the required behavioral FAIL")
     finally:
         for relative, content in originals.items():

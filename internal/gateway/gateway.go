@@ -5884,6 +5884,16 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request, from provider.Pro
 			// account (restSlow)
 			call.Status, call.Error = http.StatusGatewayTimeout, fmt.Sprintf("%s: no first token in %ds", c.p.Name, firstToken)
 			try.Status, try.Error, try.Fail = call.Status, call.Error, failSlow
+			// A member left out for a brief rest may answer now. Hand it
+			// the request before treating this one as the last one left
+			// and asking it again on a fresh connection (#1799).
+			if last && !hw.budgeted && hw.mayAskAgain() && !routedThere(hw.header) &&
+				(!isGroup || time.Since(walkBegan) < groupBudget) {
+				if m, more, ok := nextBrief(briefLeft, busyFor(c, call.Status, hw.errBody())); ok {
+					cands, briefLeft = append(slices.Clip(cands), m), more
+					last, lastCut = false, false
+				}
+			}
 			if lastCut {
 				// the last one left: asked again, once, on a connection
 				// dialled for it (netproxy.Fresh), and waited for. It

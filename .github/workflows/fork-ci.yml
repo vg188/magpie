@@ -134,6 +134,11 @@ jobs:
           go test -p 2 -tags nogui -count=1 -timeout 30m
           ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/tui ./internal/update
           -run '^(TestCustomRetry|TestPassErrors|TestPassesErrors|TestErrorsCLI|TestCoreScriptBudget|TestForkBuild|TestPluginHookConfigShape)'
+      - name: Imported first-token and brief-handover regressions
+        timeout-minutes: 15
+        run: >-
+          go test -p 2 -tags nogui -count=1 -timeout 10m ./internal/gateway
+          -run '^(TestLastOneSlow|TestGroupsLastMemberSlow|TestGroupSlowMemberAsksTheMemberLeftOut|TestProviderFirstToken|TestGroupWalkStopsAtItsBudget)'
       - name: Config-shaped plugin model hook across repeated starts
         timeout-minutes: 10
         run: >-
@@ -270,7 +275,7 @@ jobs:
         run: >-
           go test -p 2 -race -tags nogui -count=1 -timeout 45m
           ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/tui ./internal/update
-          -run '^(TestCustomRetry|TestPassErrors|TestForkBuild)'
+          -run '^(TestCustomRetry|TestPassErrors|TestForkBuild|TestGroupSlowMemberAsksTheMemberLeftOut$)'
       - name: Listener startup and same-port rebind race checks
         timeout-minutes: 10
         run: >-

@@ -92,7 +92,10 @@ covering selected/default destinations, rejection, JSON and SSE, explicit unary
 compaction, severed 200 replies and cancellation. First-token stalls at the last
 selected member follow the custom provider policy without an implicit reconnect
 or another member; pass, exhausted fallback, bounded retries and continuous
-recovery are covered. Its negative guards remove each
+recovery are covered. Imported lone-candidate first-token retries and the brief
+rest handover run early on Linux and Windows, before expensive fault injections;
+the handover also joins race checks. A negative guard removes its priority and
+must fail the original one-ask-per-member assertion. Its negative guards remove each
 selection/default/key/budget/compaction protection and require the matching
 behavioral failure. The routing page suite includes Smart create/edit, shared-group mappings,
 shared savings-card folds, hide/restore controls and pictures, gallery/group

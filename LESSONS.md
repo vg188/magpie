@@ -358,6 +358,19 @@ write.**
   a sandbox HOME.
 - Seen 1× (2026-10-11).
 
+**A workaround pasted into a second test goes into a helper instead.**
+- WebKit's "… due to access control checks." page error is filtered
+  in each GUI test on its own: by 12-05, 50 files had their own copy of
+  the one-line filter. 54bb3bce63 and bd149d5ea7 (12-05) added two
+  more, one with a regex of its own. Each of the 1980 other files that
+  collect page errors goes red the first time its page has such a read
+  under load. Five tests have an open issue each (#8841, #9036, #9020,
+  #8739, #2572), and none of them is about the cause (#9046).
+- Before pasting a filter, a wait or a retry into a test, grep for how
+  many tests already have it. From the second copy on, put it where
+  every test passes through, or fix what makes it necessary.
+- Seen 1× (2026-12-05).
+
 **A sibling the body names and leaves alone gets an issue in the same
 commit.**
 - d4a1b9baa (#2634) ended a think block at the first `</think>` no
@@ -822,22 +835,6 @@ browser API is tried in the real Linux app too.
   off, and WebKitGTK 2.52 crashed in the transition and froze the window
   (f5dd4d604, a reporter on X).
 - Seen 1× (2026-10-12).
-
-**A path or rule that differs by OS is tested with each OS's value.**
-- ee7a9b24a (10-11) read Grok App's folder from $XDG_DATA_HOME on Linux.
-  The test sandbox set HOME, XDG_CONFIG_HOME and XDG_CACHE_HOME but not
-  XDG_DATA_HOME, so the drift test was red on ubuntu CI (f38f65030). Force
-  the OS switch in a test, and give the sandbox every variable the code
-  reads.
-- 8472f8a096 (12-04) set up "OpenCode and DevEco Code gone" by deleting
-  their programs only. Off a Mac, cliHeld never takes their folder for an
-  uninstall (it can't tell their desktop apps), so on ubuntu CI both
-  still read Claude Code's skills folder and
-  TestSkillRouterSlashDshInClaudeFolder was red (#8993). The body said
-  Windows and WSL weren't tried; Linux wasn't either, and nothing said
-  so. A test that depends on which agents count as here runs on Linux
-  too, or takes away what every OS detects (folder and program).
-- Seen 2× (2026-10-11, 2026-12-04).
 
 **Two paths are compared with links followed on both sides.**
 - 3bb9575dc followed the rtk path's links and compared it with a winget
@@ -1711,6 +1708,14 @@ standards since 10-18, widened to a worktree and its logs. See
 
 ## Moved to the code standards
 
+- **A path or rule that differs by OS is tested on each OS** (10-11,
+  12-04, 12-05). On 12-05 32a6edd7ae's TestCindyOffReadsNoneOfItsAgyOrCodex
+  placed Cindy's files under CindyDirs() and then set XDG_CONFIG_HOME.
+  On Linux os.UserConfigDir() follows it, so the files were left in a
+  folder no longer Cindy's and the test was red on ubuntu CI (#9038,
+  d1a35a8f89). Its body said xiaomi-gpu was unreachable "so no
+  wsl-run", and was pushed without a Linux run: an honest record of a
+  check that should have waited or gone to CI first.
 - **Nothing a review found is merged as is** (10-05, 11-15, 12-04).
   #885 and #826 merged with their own new test failing, #846 with four
   known-wrong translations. On 11-15 plugins#1183 merged 38 minutes after

@@ -13,6 +13,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
+const { recordNavigationErrors } = require("./reader.cjs");
 
 const assets = path.resolve(process.env.MAGPIE_ROUTING_ASSETS || path.join(__dirname, "../assets"));
 const models = [
@@ -99,7 +100,7 @@ async function open(t, engine, { lang = "en", width = 1280, web = false, st = {}
   page.setDefaultTimeout(5000);
   page.setDefaultNavigationTimeout(60000);
   const errors = [], log = [];
-  page.on("pageerror", (e) => errors.push(e.message));
+  recordNavigationErrors(page, engine, errors);
   await page.route("**/*", serve(lang, web, st, log));
   await page.goto("http://magpie.test" + at);
   return { page, errors, log };

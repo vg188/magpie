@@ -1,5 +1,15 @@
 # Dropdown browser regression
 
+The fork's `group-history.test.cjs` also checks Rule mode's unmatched
+destination and rejection in its version diff and restore.
+`group-replay.test.cjs` also keeps rejected exclusive selections separate
+from unmatched requests, preserves the configured destination in the draft
+and states that no other group members are tried. Both cover all five
+languages, narrow and wide layouts, Chromium and WebKit.
+`reader.cjs` shares navigation-cancelled API error handling and scroll
+settlement; the savings-hide and ledger checks use those helpers without
+loosening their error or exact scroll assertions.
+
 `usage-range-pins.test.cjs` checks that the Usage page's Custom spans can be
 tabs (iXerol on X: why are This month and Last month only presets under
 Custom?). The pin at the end of the Custom menu's spans, or a right-click
@@ -2251,6 +2261,15 @@ one says so before it answered; English and Chinese, Chromium and WebKit.
 may ban the account, as Command Code's does, and asks nothing of the backend
 until "Sign in anyway"; the click moves nothing, no left-border accent.
 English and Chinese, Chromium and WebKit.
+
+`signin-proxy-first.test.cjs` checks Claude's Add another account asks
+where, with the proxy and its Test, before anything starts (YaCo on
+Discord): a proxy picked or typed there is kept and nothing is posted, Test
+sends `{choice}` to `/api/proxies/test` and says what it found, a dead
+proxy's line says the sign-in won't go direct in its place, and Sign in on
+this computer then starts once through the picked proxy. Every language,
+Chromium and WebKit, 900 and 380 wide; `MAGPIE_ASSETS` selects older assets
+to see it fail.
 
 `claude-usage-asked.test.cjs` checks a Claude account's usage is only asked
 for when the reader opens Usage or presses Refresh (the header's, the only

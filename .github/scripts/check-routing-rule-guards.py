@@ -29,9 +29,42 @@ def no_rule_limit(text):
     return replace(text, "if hit.Only {", "if false {", 2)
 
 
-PACKAGES = {"rule-line-roundtrip": "./internal/provider", "rule-mode-registry": "./internal/provider"}
+PACKAGES = {
+    "rule-line-roundtrip": "./internal/provider",
+    "rule-mode-registry": "./internal/provider",
+    "rule-mode-history": "./internal/provider",
+    "rule-mode-history-restore": "./internal/provider",
+}
 
 CASES = [
+    ("rule-mode-history", {
+        "internal/provider/grouphistory.go": lambda s: replace(s,
+            "if g.Routing != RuleMode {", "if true {", 2),
+    }, "^TestCustomRetryRuleModeHistoryKeepsUnmatchedPick$", "rule-mode history lost unmatched"),
+    ("rule-mode-history-restore", {
+        "internal/provider/grouphistory.go": lambda s: replace(s,
+            "if g.Routing != RuleMode && cur.ID == id", "if cur.ID == id"),
+    }, "^TestCustomRetryRuleModeHistoryKeepsUnmatchedPick$", "rule-mode history restored current pick"),
+    ("rule-mode-replay-turn", {
+        "internal/gateway/replay.go": lambda s: replace(s,
+            "g.Routing != provider.RuleMode && ", "", 2),
+    }, "^TestCustomRetryRuleModeReplayRematchesToolRound$", "rule-mode replay reused the turn's choice"),
+    ("rule-mode-replay-selection", {
+        "internal/gateway/replay.go": lambda s: replace(s,
+            "if !ruleIsExclusive(g, hit.N) {", "if true {"),
+    }, "^TestCustomRetryRuleModeReplayKeepsSelection$", "exclusive replay escaped its first rule"),
+    ("rule-mode-replay-unmatched", {
+        "internal/gateway/replay.go": lambda s: replace(s,
+            "out.FallbackTo = g.Pick\n", "out.FallbackTo = g.Picked()\n"),
+    }, "^TestCustomRetryRuleModeReplayUnmatched$", "rule-mode replay lost unmatched destination"),
+    ("rule-mode-replay-rejection", {
+        "internal/gateway/replay.go": lambda s: replace(s,
+            "case ruleIsExclusive(g, row.Rule) &&", "case false &&"),
+    }, "^TestCustomRetryRuleModeReplayUnmatched$", "rule-mode replay did not reject unavailable unmatched destination"),
+    ("exclusive-compaction-fit", {
+        "internal/gateway/rules.go": lambda s: replace(s,
+            "if c := ctx[u]; !ruleIsExclusive(g, i+1) && c > 0", "if c := ctx[u]; c > 0"),
+    }, "^TestCustomRetryRuleModeReplayCompactionKeepsSelection$", "exclusive compaction replay chose another rule"),
     ("non-stream-read-error", {
         "internal/gateway/gateway.go": lambda s: replace(s,
             'if !sse && p.CustomErrors() && res.StatusCode < 400 && rerr != nil && rerr != io.EOF && r.Context().Err() == nil {',

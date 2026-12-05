@@ -361,6 +361,38 @@
 :where(.rt-gpage.max720) .rt-gsmartbtn > span { display: none; }
 /* Smart edit, at the end of an open group's heading */
 .rt-gedit .ehead .rt-gsmartedit { margin-left: auto; flex: none; }
+/* History before it, the pair at the end of the heading */
+.rt-gedit .ehead .rt-ghistbtn { margin-left: auto; flex: none; }
+.rt-gedit .ehead .rt-ghistbtn + .rt-gsmartedit { margin-left: 0; }
+/* a group's History: its versions, newest first, beside what one changed */
+.rt-ghist-body { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(180px, 34%) minmax(0, 1fr); gap: 12px; min-height: 240px; height: min(60vh, 520px); }
+.rt-ghist-none { grid-column: 1 / -1; }
+.rt-ghist-list, .rt-ghist-diff { min-height: 0; }
+.rt-ghist .rt-ghist-go:disabled { opacity: .45; }
+.rt-ghist-list { margin: 0; padding: 0; list-style: none; overflow: auto; border-right: 1px solid var(--line); padding-right: 8px; }
+.rt-ghist-v { display: grid; align-content: start; gap: 2px; width: 100%; padding: 7px 9px; border: 0; border-radius: 7px; background: none; color: var(--fg); font: inherit; text-align: left; cursor: pointer; transition: background-color .15s ease; }
+@media (hover: hover) and (pointer: fine) { .rt-ghist-v:hover { background: var(--pill-hover); } }
+.rt-ghist-v.on { background: var(--accent-soft); }
+.rt-ghist-top { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.rt-ghist-top b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-ghist-v .n { margin-left: auto; flex: none; color: var(--faint); font-size: 11px; font-variant-numeric: tabular-nums; }
+.rt-ghist-v small { color: var(--muted); font-size: 11px; }
+.rt-ghist-v small.what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-ghist-diff { min-width: 0; overflow: auto; }
+.rt-ghist-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 600; }
+.rt-ghist-head .rt-ghist-cmp { margin-left: auto; font-weight: normal; }
+.rt-ghist-row { display: grid; grid-template-columns: 120px 1fr; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: 12px; }
+.rt-ghist-row .k { color: var(--muted); }
+.rt-ghist-row .val { min-width: 0; overflow-wrap: anywhere; }
+.rt-ghist-row .minus { color: var(--red); }
+.rt-ghist-row .plus { color: var(--green); }
+.rt-ghist-row .arrow, .rt-ghist-row .moved { color: var(--muted); }
+.rt-ghist-row span.minus { text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--red) 50%, transparent); }
+@media (max-width: 560px) {
+  .rt-ghist-body { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; height: auto; }
+  .rt-ghist-list { max-height: 200px; border-right: 0; border-bottom: 1px solid var(--line); padding: 0 0 8px; }
+  .rt-ghist-row { grid-template-columns: 1fr; gap: 2px; }
+}
 /* the toolbar's Hide plans: every group's quota lines folded */
 .rt-groups.rt-noplans .rt-gquota { display: none; }
 /* a group's members line: with the plans shown, only the members no bar
@@ -1443,6 +1475,33 @@ li.rt-gsmart-ghost { position: absolute; box-sizing: border-box; margin: 0; list
 .rt-gsmart-unmet { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 12px; line-height: 1.45; color: var(--muted); }
 .rt-gsmart-unmet li { display: flex; gap: 8px; overflow-wrap: anywhere; }
 .rt-gsmart-unmet li::before { content: ""; flex: none; width: 6px; height: 6px; margin-top: 6px; border-radius: 50%; background: var(--warn, #d9a43a); }
+/* Try on recent requests: the draft over the requests the history kept */
+.rt-gsmart-try { display: grid; gap: 6px; min-width: 0; font-size: 12px; }
+.rt-gsmart-try > .rt-gtry-go { justify-self: start; margin-left: -6px; }
+.rt-gtry-hd { color: var(--muted); }
+.rt-gtry-sum { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.rt-gtry-sum li { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 22px; }
+.rt-gtry-sum li > :not(.mn, .n, .pc) { flex: none; }
+.rt-gtry-sum .mn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-gtry-sum .n { margin-left: auto; padding-left: 8px; font-variant-numeric: tabular-nums; }
+.rt-gtry-sum .pc { width: 3.2em; flex: none; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rt-gtry-sum li:is(.fb, .un) .mn { color: var(--muted); }
+.rt-gtry-sum li.un .mn { font-style: italic; }
+.rt-gtry-foot { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; min-width: 0; }
+.rt-gtry-foot > .rt-gtry-show { margin-left: -6px; }
+.rt-gtry-foot > .note { font-size: 11.5px; }
+.rt-gtry-rows { list-style: none; margin: 0; padding: 0 2px 0 0; max-height: 240px; overflow: auto; display: grid; gap: 1px; font-size: 11.5px; overscroll-behavior: contain; }
+.rt-gtry-rows li { display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, auto); align-items: center; column-gap: 10px; min-height: 22px; }
+.rt-gtry-rows .at { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rt-gtry-rows .what { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-gtry-rows .to { display: flex; align-items: center; gap: 6px; min-width: 0; justify-content: flex-end; }
+.rt-gtry-rows .to > :not(.mn, .why) { flex: none; }
+.rt-gtry-rows .to .mn { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-gtry-rows .why { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+@media (max-width: 520px) {
+  .rt-gtry-rows li { grid-template-columns: auto minmax(0, 1fr); }
+  .rt-gtry-rows .to { grid-column: 1 / -1; justify-content: flex-start; padding-bottom: 3px; }
+}
 .rt-gsmart-change { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .rt-gsmart-more { flex: 1; min-width: 0; height: 26px; box-sizing: border-box; padding: 0 9px; border-radius: 7px; border: 1px solid var(--line); background: var(--card); color: var(--fg); font: inherit; font-size: 12.5px; outline: none; }
 .rt-gsmart-more:focus { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
@@ -1532,6 +1591,9 @@ li.rt-gsmart-ghost { position: absolute; box-sizing: border-box; margin: 0; list
 .rt-gal-how { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 0; font-size: 12.5px; }
 .rt-gal-how dt { color: var(--muted); }
 .rt-gal-how dd { margin: 0; }
+/* the classifier beside its label: where the column is narrow, "picked by magpie" goes under it */
+.rt-gal-how .rt-gimp-cls { flex-wrap: wrap; row-gap: 2px; min-height: 0; font-size: inherit; }
+.rt-gal-how .rt-gimp-pick { font-size: inherit; }
 .rt-gal-sub { margin-top: 4px; font-size: 11px; font-weight: calc(600 + var(--ui-shift, 0)); letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
 .rt-gal-models .rt-gimp-m.wait .dot { background: var(--line); }
 .rt-gal-models .rt-gimp-m .from { max-width: 50%; }
@@ -1763,6 +1825,28 @@ button.rt-gal-sub[aria-expanded="true"] svg { transform: rotate(90deg); }
 .sv-group .sv-gspark { flex: none; width: 72px; height: 16px; margin: 0; }
 .sv-gsaved { flex: none; min-width: 64px; text-align: right; color: var(--fg); font-weight: calc(550 + var(--ui-shift, 0)); }
 .sv-gpct { flex: none; min-width: 72px; text-align: right; font-size: 11.5px; color: var(--green); }
+/* how a group's figure was worked out, under its row when it is picked
+   (proof.js): quiet tables, figures in tabular digits, green only for
+   what was less; it glides open and shut from proof.js */
+/* its room is its children's margins, inside it (flow-root), so a glide
+   to 0px high leaves nothing */
+.sv-proof { display: flow-root; font-size: 11.5px; color: var(--muted); }
+.sv-proof .sv-plead, .sv-proof .sv-pnote { margin: 4px 0 6px; line-height: 1.45; }
+.sv-proof > :first-child { margin-top: 8px; }
+.sv-proof > :last-child { margin-bottom: 10px; }
+.sv-pscroll { overflow-x: auto; overscroll-behavior-x: contain; }
+.sv-ptbl { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sv-ptbl th { padding: 3px 6px; font-weight: calc(500 + var(--ui-shift, 0)); font-size: 10.5px; color: var(--faint); text-align: left; border-bottom: .5px solid var(--line-2); }
+.sv-ptbl td { padding: 3px 6px; color: var(--fg-2); }
+.sv-ptbl :is(th, td):first-child { padding-left: 0; }
+.sv-ptbl :is(th, td):last-child { padding-right: 0; }
+.sv-ptbl .num { text-align: right; }
+.sv-ptbl .sv-pname { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.sv-ptbl tr.unpriced td { color: var(--faint); }
+.sv-ptbl td.less { color: var(--green); }
+.sv-ptbl tfoot td { border-top: .5px solid var(--line-2); color: var(--fg); font-weight: calc(550 + var(--ui-shift, 0)); }
+.sv-proof .sv-pmore { margin: 6px 0 10px; font-size: 11.5px; }
+.sv-proof .sv-pcallsbox { margin-top: -4px; }
 /* a new period or group's days sweep in from the left, what was spent
    and what it would have been drawn as the days go by; the rows come in
    once, one after another (saved.js: sweep, enter) */
@@ -1781,3 +1865,7 @@ button.rt-gal-sub[aria-expanded="true"] svg { transform: rotate(90deg); }
   .sv-side, .sv-strip, .sv-hero:not([hidden]), .sv-chart.sweep > svg, .sv-groups.enter > .sv-group { animation-name: sv-fade; }
 }
 :root[data-motion="reduce"] :is(.sv-side, .sv-strip, .sv-hero:not([hidden]), .sv-chart.sweep > svg, .sv-groups.enter > .sv-group) { animation-name: sv-fade; }
+/* the Expand menu's bar pick (barShort) stands apart from the depths, a
+   hairline over it */
+.rt-depth-menu .pm-item[role="menuitemcheckbox"] { position: relative; margin-top: 9px; }
+.rt-depth-menu .pm-item[role="menuitemcheckbox"]::before { content: ""; position: absolute; left: 8px; right: 8px; top: -5px; height: 1px; background: var(--line); pointer-events: none; }

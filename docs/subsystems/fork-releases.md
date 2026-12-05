@@ -91,12 +91,17 @@ compaction, severed 200 replies and cancellation. Its negative guards remove eac
 selection/default/key/budget/compaction protection and require the matching
 behavioral failure. The routing page suite includes Smart create/edit, shared-group mappings,
 shared savings-card folds, hide/restore controls and pictures, gallery/group
-widths, General settings and plan-bar alignment. The touch-only savings-card
+widths, General settings, plan-bar alignment, savings proof, group history and
+recent-request replay. Rule-mode history records unmatched-only edits and
+restores the version's destination; replay tests preserve rematching, explicit
+alternatives and rejection instead of implicit fallback. Negative guards remove
+those protections individually and require the corresponding behavior to fail. The touch-only savings-card
 check uses the matrix engine too, so neither browser job launches an uninstalled
 second browser.
 Upstream page regressions cover model/key names and picks, remote local models,
 sidebars and panels, Sessions and Usage scopes, forwarded artifacts, privacy,
-shared instructions and Library plugin updates. Rule-mode JSON/SSE destination
+shared instructions and Library plugin updates. The provider page suite also
+checks name masking, account-risk marks and proxy selection at first sign-in. Rule-mode JSON/SSE destination
 checks also exercise the imported Interactions API through the same gateway
 selection path. These are verification
 jobs only: they never publish, install or rewrite a live provider configuration.

@@ -124,6 +124,8 @@ magpie group set g unmatched=reject
 
 TUI 中 `o` 轮换到「规则模式」，在选中的模型上按 `U` 设置未命中目标；再次对同一目标按 `U` 改为拒绝。GUI 的选择只修改编辑草稿，直到 Save 才落盘。Smart create 也会保留并展示 `routing` / `pick`，保存前仍需用户确认。
 
+规则模式的「未命中规则」目标属于配置：只改目标或改为拒绝也会留下分组历史，恢复旧版本时使用该版本的目标，不保留当前目标。手动模式的临时模型选择仍不生成历史版本。Smart create / Smart edit 的「使用近期请求试跑」不调用供应商或分类模型；按历史中可判断的条件统计明确目标、未命中目标和拒绝请求。同一轮的后续请求重新匹配，失败规则不会被计作未命中，也不会顺延到后面的规则。历史未保留的消息内容、目录或分类结果会标为待判断，不会猜测。
+
 ### 流式和非流式边界
 
 普通 JSON 请求、SSE 流和非流式 `/responses/compact` 都遵守同一候选边界。压缩目标必须实际支持所请求的接口；选择一个只提供 Chat 的模型，不会使它自动获得原生 `/responses/compact` 能力。
@@ -194,7 +196,7 @@ HTTP 200 在有任何回答内容之前断开，可由供应商的自定义规�
 
 ## GitHub Actions 构建与独立发布
 
-源码位于 `vg188/magpie`，独立发布仓库为 `vg188/magpie-releases`。全部编译、后端测试和浏览器验证在 GitHub Actions 执行。本次源码同步到官方提交 `d1a35a8f8914ebe8e4a0a002ee57f33a056355cd`（仓库提交时间为 2026 年 12 月 5 日 05:34:13，Asia/Shanghai），保留官方 Smart create 模型选择、导入映射、路由组布局与节省卡分享、用量统计范围说明、节省卡隐藏开关、供应商重命名引用修正、模型价格预算修正、浏览器截图尺寸和 Android DNS 等更新。源码验证不等于发布或安装。
+源码位于 `vg188/magpie`，独立发布仓库为 `vg188/magpie-releases`。全部编译、后端测试和完整浏览器验证在 GitHub Actions 执行；本地只做静态检查和选定页面验证。本次源码同步到官方提交 `e4efebf70e1b8d32ac6df41b1bef9564a4e62a46`（提交时间为 2026 年 12 月 5 日 09:26:41，Asia/Shanghai；原始作者时间为 08:18:04），保留官方近期请求试跑路由、路由组历史、节省统计凭据、供应商名称遮罩、账号风险提示、首次登录代理选择、网关关闭共享后的监听修复及前次导入的 Smart create、模型选择、用量统计和路由组布局等更新。规则模式与新增历史/试跑功能保持兼容。源码验证不等于发布或安装。
 
 1. **Fork CI** 验证自定义策略、旧错误模式、完整 Linux 测试、Windows 更新器测试、竞态检查和五语言 Chromium / WebKit 页面。
 2. 源码仓库的 **Fork Release** 把精确提交 SHA 交给发布仓库。发布仓库验证该提交后，构建 Windows、Linux、macOS 双架构桌面包和七个 CLI 目标。
@@ -214,6 +216,7 @@ Windows 的旧安装逻辑会把官方 `0.1.5465` 判成比定制版 `0.1.0` 更
 
 - 配置、校验、深拷贝和匹配：`internal/provider/retry_policy.go` / `retry_policy_test.go`。
 - 规则模式及模型选择边界：`internal/provider/group.go`、`internal/gateway/rules.go`、`internal/gateway/rule_only.go`、`internal/gateway/key_routing.go`。
+- 分组历史与离线试跑：`internal/provider/grouphistory.go` / `grouphistory_test.go`、`internal/gateway/replay.go` / `replay_test.go`；包括未命中目标历史、手动选择兼容、每次请求重匹配、显式备用和拒绝边界。
 - 模拟供应商接入真实 HTTP 网关：`internal/gateway/rule_mode_test.go`，覆盖 Chat / Messages / Responses、流式和非流式、压缩、503、HTTP 200 断流、取消后继续、嵌套组和密钥路由覆盖。
 - 负向验证：`.github/scripts/check-routing-rule-guards.py` 在云端逐项移除规则模式保护，必须出现指定行为的 `FAIL`，再逐字节恢复源码。
 - 请求预算、间隔、转发及流式边界：`internal/gateway/retry_policy.go` / `retry_policy_test.go`，由主候选循环执行。

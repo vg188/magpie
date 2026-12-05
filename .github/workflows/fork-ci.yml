@@ -87,6 +87,9 @@ jobs:
           node --check internal/gui/assets/plugins/routing/client.js
           node --check internal/gui/assets/plugins/routing/i18n.js
           node --check internal/gui/tests/group-exclusive.test.cjs
+          node --check internal/gui/tests/group-history.test.cjs
+          node --check internal/gui/tests/group-replay.test.cjs
+          node --check internal/gui/tests/reader.cjs
           node --check internal/gui/assets/updatesource.js
           node --check internal/gui/tests/provider-pass-errors.test.cjs
           node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs internal/gui/tests/i18n-en-no-cjk.test.cjs
@@ -312,11 +315,27 @@ jobs:
               internal/gui/tests/update-mirror.test.cjs
             ) ;;
             policy) files=(
+              internal/gui/tests/claude-lean-prompt-setting.test.cjs
+              internal/gui/tests/claude-risk.test.cjs
+              internal/gui/tests/key-rate-closed.test.cjs
+              internal/gui/tests/provider-mask.test.cjs
+              internal/gui/tests/provider-name-mask.test.cjs
+              internal/gui/tests/risk-marks.test.cjs
+              internal/gui/tests/signin-close.test.cjs
+              internal/gui/tests/signin-proxy-first.test.cjs
+              internal/gui/tests/signin-proxy.test.cjs
+              internal/gui/tests/workbuddy-risk.test.cjs
               internal/gui/tests/provider-pass-errors.test.cjs
               internal/gui/tests/provider-draft-picks.test.cjs
               internal/gui/tests/provider-detect-draft.test.cjs
             ) ;;
             routing) files=(
+              internal/gui/tests/gallery-classifier.test.cjs
+              internal/gui/tests/group-history.test.cjs
+              internal/gui/tests/group-replay.test.cjs
+              internal/gui/tests/routing-bar-shortest.test.cjs
+              internal/gui/tests/routing-depth.test.cjs
+              internal/gui/tests/routing-saved-proof.test.cjs
               internal/gui/tests/group-exclusive.test.cjs
               internal/gui/tests/group-smart-create.test.cjs
               internal/gui/tests/group-smart-edit.test.cjs

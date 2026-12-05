@@ -15,6 +15,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { test } = require("node:test");
 const { chromium, webkit } = require("playwright");
+const { settled, scrollSettled } = require("./reader.cjs");
 
 const assets = path.resolve(__dirname, "../assets");
 const midnight = new Date();
@@ -524,6 +525,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await p.mouse.move(b.rank.x + b.rank.width / 2, b.rank.y + b.rank.height / 2);
       await p.mouse.wheel(0, 120);
       for (let i = 0; i < 40 && (await box()).top === 0; i++) await p.waitForTimeout(25);
+      await scrollSettled(p, "#ledRank");
       b = await box();
       assert(b.top > 0, "the ranking scrolled");
       g = await rail();
@@ -544,6 +546,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       await p.mouse.click(at.x + at.width / 2, at.y + at.height / 2);
       await lastAsked(asked, (q) => q.get("provider") === "p" + hit);
       await p.locator("#ledRank .rk.on").waitFor();
+      await p.waitForFunction((kept) => document.querySelector("#ledRank").scrollTop === kept, b.top);
+      await settled(p);
+      await scrollSettled(p, "#ledRank");
       const after = await box();
       assert.equal(after.top, b.top, "the pick kept the ranking's scroll");
       assert.equal(await view(), before, "a click moved the page");

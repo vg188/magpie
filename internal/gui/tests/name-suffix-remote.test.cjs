@@ -67,11 +67,14 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       page.setDefaultNavigationTimeout(60000);
       const errors = [], posts = [];
       page.on("pageerror", (e) => errors.push(e.message));
+      // Keep the route installed while the fixture changes, as in the
+      // neighboring scenario: a WebKit navigation must never escape to DNS.
+      let served;
+      await page.route("**/*", (r) => served(r));
       // Provider in model names is Settings' (joe on Discord): the editor
       // says what each saved choice shows, On and then Off
       for (const [plain, label] of [[false, "DeepSeek Chat · Relay A · Remote magpie"], [true, "DeepSeek Chat"]]) {
-        await page.unrouteAll({ behavior: "wait" });
-        await page.route("**/*", serve(lang, posts, plain));
+        served = serve(lang, posts, plain);
         await page.goto("http://magpie.test/?view=providers");
         const tr = (k, vars = {}) => page.evaluate(([k, vars]) => t(k, vars), [k, vars]);
         await page.locator('.row.provider[data-id="remote-magpie"]').click();

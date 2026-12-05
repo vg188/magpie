@@ -260,6 +260,17 @@ async function settled(page) {
   await page.waitForFunction(() => !document.getAnimations().some((a) => a.playState === "running" && Number.isFinite(a.effect?.getComputedTiming().endTime)));
 }
 
+// scrollSettled waits for wheel and redraw scrolling to stop. selector narrows
+// the observed elements; without it, reach keeps its whole-page guarantee.
+async function scrollSettled(page, selector) {
+  await page.evaluate((selector) => new Promise((done) => {
+    let last = "", same = 0;
+    const at = () => [scrollY, ...[...document.querySelectorAll(selector || "*")].map((e) => e.scrollTop)].join(",");
+    const f = () => { const now = at(); same = now === last ? same + 1 : 0; last = now; if (same >= 10) done(); else requestAnimationFrame(f); };
+    requestAnimationFrame(f);
+  }), selector);
+}
+
 // pickItem presses an item of an open picker where the reader sees it.
 // A model picker is drawn again when its first read of /api/model-speeds
 // answers (readSpeeds, once a minute and after every load), so an item
@@ -351,12 +362,7 @@ async function inEditor(page, locator) {
     await page.mouse.wheel(0, at.top < at.vt + 8 || at.over && !at.low ? -40 : 40);
     await page.waitForTimeout(30);
   }
-  await page.evaluate(() => new Promise((done) => {
-    let last = "", same = 0;
-    const at = () => [scrollY, ...[...document.querySelectorAll("*")].map((e) => e.scrollTop)].join(",");
-    const f = () => { const now = at(); same = now === last ? same + 1 : 0; last = now; if (same >= 10) done(); else requestAnimationFrame(f); };
-    requestAnimationFrame(f);
-  }));
+  await scrollSettled(page);
   // the editor drawn again meanwhile (a load come in) starts at its top:
   // reached again
   if (inside && await locator.evaluateAll((es) => {
@@ -408,4 +414,4 @@ function recordNavigationErrors(page, engine, errors) {
   });
 }
 
-module.exports = { openPage, openRequest, closeRequest, provPrefsProviders, openProvPrefs, inEditor, settled, inView, reach, wheelTo, click, openPart, openLibTab, watchSettingsReads, settingsDrawn, agentRow, openAgentSettings, pickItem, recordNavigationErrors };
+module.exports = { openPage, openRequest, closeRequest, provPrefsProviders, openProvPrefs, inEditor, settled, scrollSettled, inView, reach, wheelTo, click, openPart, openLibTab, watchSettingsReads, settingsDrawn, agentRow, openAgentSettings, pickItem, recordNavigationErrors };

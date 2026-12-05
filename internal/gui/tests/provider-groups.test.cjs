@@ -148,6 +148,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const still = async (page) => {
           await page.mouse.move(0, 0);
           await page.evaluate(() => document.activeElement.blur());
+          // Force a full repaint on both sides. Chromium's incremental
+          // rasterization can change the antialiasing of rounded controls.
+          const viewport = page.viewportSize();
+          await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
+          await page.setViewportSize(viewport);
           await settled(page);
           // Sample the same pane from a viewport snapshot. Native element
           // snapshots can rasterize a clip's rounded corners differently.
@@ -176,7 +181,16 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         const tr = (k, vars) => page.evaluate(([k, vars]) => t(k, vars), [k, vars]);
         assert.equal(await page.locator("#pvGroups, .pv-ghead, .pv-glist").count(), 0, "a page with no groups has a group's parts");
         assert(!loaded.includes("/pvgroups.js"), "pvgroups.js loaded with no groups");
-        const before = await still(page);
+        const geometry = () => page.evaluate(() => ({
+          dpr: devicePixelRatio, body: document.body.className,
+          html: document.querySelector("#view-providers").outerHTML,
+          boxes: [...document.querySelectorAll("#view-providers, #view-providers *")].map((e) => ({
+            name: e.className?.baseVal ?? e.className,
+            rect: e.getBoundingClientRect().toJSON(),
+            scroll: [e.scrollLeft, e.scrollTop],
+          })),
+        }));
+        const before = await still(page), beforeGeometry = await geometry();
         if (process.env.PVG_BASE_ASSETS) {
           const base = await open(path.resolve(process.env.PVG_BASE_ASSETS));
           assert(before.equals(await still(base)), "the page with no groups differs from " + process.env.PVG_BASE_ASSETS);
@@ -196,6 +210,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         if (!before.equals(after) && process.env.ARTIFACT_DIR) {
           await fs.writeFile(path.join(process.env.ARTIFACT_DIR, `provider-groups-before-${engine}-${lang}.png`), before);
           await fs.writeFile(path.join(process.env.ARTIFACT_DIR, `provider-groups-after-${engine}-${lang}.png`), after);
+          const afterGeometry = await geometry();
+          await fs.writeFile(path.join(process.env.ARTIFACT_DIR, `provider-groups-geometry-${engine}-${lang}.json`), JSON.stringify({ before: beforeGeometry, after: afterGeometry }, null, 2));
+          console.log("Provider groups repaint geometry equal:", JSON.stringify(beforeGeometry.boxes) === JSON.stringify(afterGeometry.boxes));
         }
         assert(before.equals(after), "loading pvgroups.js changed the page with no groups");
         assert.deepEqual(s.posted, [], "nothing posted");

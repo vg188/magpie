@@ -333,6 +333,8 @@ jobs:
           case "$UI_SUITE" in
             updates) files=(
               internal/gui/tests/settings-update-source.test.cjs
+              internal/gui/tests/whats-new.test.cjs
+              internal/gui/tests/whats-new-switch.test.cjs
               internal/gui/tests/update-mirror.test.cjs
             ) ;;
             policy) files=(
@@ -373,6 +375,9 @@ jobs:
               internal/gui/tests/group-compact.test.cjs
               internal/gui/tests/group-context.test.cjs
               internal/gui/tests/group-defaults.test.cjs
+              internal/gui/tests/group-first-token.test.cjs
+              internal/gui/tests/provider-first-token.test.cjs
+              internal/gui/tests/routing-went-on.test.cjs
               internal/gui/tests/group-free-rule.test.cjs
               internal/gui/tests/routing-rules-line.test.cjs
             ) ;;
@@ -430,6 +435,8 @@ jobs:
               internal/gui/tests/signin-gone.test.cjs
               internal/gui/tests/usage-head-inset.test.cjs
               internal/gui/tests/library-plugin-update.test.cjs
+              internal/gui/tests/skill-new-whole-folder.test.cjs
+              internal/gui/tests/speech-pick.test.cjs
               internal/gui/tests/model-effort-by.test.cjs
               internal/gui/tests/remote-local-apart.test.cjs
               internal/gui/tests/usage-tab-scope.test.cjs

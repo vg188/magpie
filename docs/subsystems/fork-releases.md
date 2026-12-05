@@ -89,7 +89,10 @@ step's time budget. All matrix jobs remain required. Each runs one browser test 
 commit is still the publisher's exact `source_ref`.
 Rule-mode verification connects mock vendors to actual HTTP gateway listeners,
 covering selected/default destinations, rejection, JSON and SSE, explicit unary
-compaction, severed 200 replies and cancellation. Its negative guards remove each
+compaction, severed 200 replies and cancellation. First-token stalls at the last
+selected member follow the custom provider policy without an implicit reconnect
+or another member; pass, exhausted fallback, bounded retries and continuous
+recovery are covered. Its negative guards remove each
 selection/default/key/budget/compaction protection and require the matching
 behavioral failure. The routing page suite includes Smart create/edit, shared-group mappings,
 shared savings-card folds, hide/restore controls and pictures, gallery/group
@@ -102,7 +105,9 @@ check uses the matrix engine too, so neither browser job launches an uninstalled
 second browser.
 Upstream page regressions cover model/key names and picks, remote local models,
 sidebars and panels, Sessions and Usage scopes, forwarded artifacts, privacy,
-shared instructions and Library plugin updates. Imported regressions also cover
+shared instructions and Library plugin updates. The synchronized speech-model
+picks, release-note switch, whole-folder skill updates, first-token labels and
+routing trace repaint tests run in both browser engines as well. Imported regressions also cover
 provider budgets, account controls, decision-classifier drafts, empty-list
 history, routing savings in the chosen currency, group token trends,
 in-flight-number repainting, sixty-request retention, panel balance and

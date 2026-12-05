@@ -96,6 +96,11 @@ CASES = [
             'if d.action != "magpie" {',
             'if d.action != "magpie" && !(d.action == "fallback" && last) {'),
     }, "^TestCustomRetryRuleModeDoesNotRestartProviderPolicy$", "rule mode restarted the exhausted provider policy"),
+    ("rule-mode-first-token-policy", {
+        "internal/gateway/gateway.go": lambda s: replace(s,
+            'if custom && !hw.passing && !hw.ended && (hw.code() >= 400',
+            'if custom && !lastCut && !hw.passing && !hw.ended && (hw.code() >= 400'),
+    }, "^TestCustomRetryRuleModeFirstTokenPolicy$/^(pass|fallback)$", "first-token timeout bypassed the provider policy"),
     ("rule-mode-key-routing", {
         "internal/gateway/key_routing.go": lambda s: replace(s,
             " || g.Routing == provider.RuleMode:", ":"),

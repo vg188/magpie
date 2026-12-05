@@ -261,7 +261,8 @@ stands for; #8073), the add form's Fetch models too. A model whose id says
 neither is listed there once the user marks it a Speech model or a
 Transcription model (a chip's right-click *Makes…*, settings'
 `ModelKinds`, `Provider.ServesOf`), and one marked an image or video model
-leaves them; the first of each API (`gateway.FirstServing`) and a group's
+leaves them; the first of each API (`gateway.FirstServing`, Settings › Models ›
+Speech's Automatic), the lists that page offers and a group's
 audio members (`servesKind`) read the same mark (Hank on Discord;
 `TestCustomProviderAudioTheUserMarks`, `model-kind.test.cjs`). The server says
 whether there is any of the four (`apiModels`), the one field
@@ -466,8 +467,14 @@ Responses API serves, and one not placed yet ask Chat for every request,
 probe and list, as before (`mistralResponsesHeld` in
 [`mistral_responses.go`](../../internal/provider/mistral_responses.go)).
 Mistral's has no Responses WebSocket (`TakesSocket`, so its editor has no row) and carries no
-Codex compaction (`CarriesCompaction`). `TestMistralResponsesFilled`,
-`TestMistralResponsesBase`.
+Codex compaction (`CarriesCompaction`). A model set to be asked on
+Responses (the editor's Save, `SetModelAPI`, `magpie model api`) has its
+key's kind asked of whoami first, since magpie keeps no kind across a
+restart: a Studio key's is saved, and a Vibe key's, or one whoami
+couldn't tell, is refused with why (`MistralResponsesRefused`), never
+with the More endpoints advice (uk.jent on Discord).
+`TestMistralResponsesFilled`, `TestMistralResponsesBase`,
+`TestMistralModelAPIAsksTheKind`, `TestModelAPIMistralKeyKind`.
 
 Vercel AI Gateway's `vercel` preset serves decisions on the chat key at
 `/v1/decisions`, using the OpenAI Decisions wire format (`ViaOpenAI`).

@@ -139,13 +139,33 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await page.goto("http://magpie.test/?view=providers");
           await page.locator("#view-providers .row.provider").nth(7).waitFor({ state: "attached" });
           await page.evaluate(() => document.fonts.ready);
+          // Both sides of the comparison are redraws, not the first paint
+          // against an incremental repaint of rounded controls.
+          await page.evaluate(() => renderProviders());
+          await settled(page);
           return page;
         };
         const still = async (page) => {
           await page.mouse.move(0, 0);
           await page.evaluate(() => document.activeElement.blur());
           await settled(page);
-          return page.locator("#view-providers").screenshot({ animations: "disabled", caret: "hide" });
+          // Sample the same pane from a viewport snapshot. Native element
+          // snapshots can rasterize a clip's rounded corners differently.
+          const box = await page.locator("#view-providers").boundingBox();
+          const png = (await page.screenshot({ animations: "disabled", caret: "hide" })).toString("base64");
+          const cropped = await page.evaluate(async ({ png, box }) => {
+            const img = new Image();
+            img.src = "data:image/png;base64," + png;
+            await img.decode();
+            const scale = img.width / innerWidth;
+            const left = Math.floor(box.x * scale), top = Math.floor(box.y * scale);
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.ceil((box.x + box.width) * scale) - left;
+            canvas.height = Math.ceil((box.y + box.height) * scale) - top;
+            canvas.getContext("2d").drawImage(img, -left, -top);
+            return canvas.toDataURL("image/png").split(",")[1];
+          }, { png, box });
+          return Buffer.from(cropped, "base64");
         };
 
         // no groups: the page as it was. Nothing added, pvgroups.js not

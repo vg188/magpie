@@ -115,8 +115,10 @@ through the masked scroller; mask, ink and fit assertions remain unchanged.
 The provider page suite checks account switching, risk-confirmation interactions
 and group-page screenshots first, in a six-minute step. Account screenshots wait
 for the returned selection to redraw; risk tests activate the tile label apart
-from its interactive badge. Group-page comparisons settle both frames and keep
-both images on a pixel mismatch. The suite also checks name masking, account-risk
+from its interactive badge. Group-page comparisons settle matching redraws and
+sample the pane from viewport snapshots, avoiding a native clipped snapshot's
+rounded-corner rasterization; equality remains exact, and both images are kept
+on a mismatch. The suite also checks name masking, account-risk
 marks and proxy selection at first sign-in. Token figures are checked with
 an enlarged German font as well, so the no-clipping check does not depend on
 Windows and Linux sharing font metrics. The strict menu-scroll fixture supplies

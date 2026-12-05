@@ -152,8 +152,11 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       }
 
       const seen = [];
-      for (const width of [380, 440, 520]) {
-        const page = await open("http://magpie.test/?mode=panel", { width, height: 640 }, `panel-${width}`);
+      const widths = [380, 440, 520].map((width) => ({ width }));
+      if (lang === "en") widths.push({ width: 440, fontSize: 15 });
+      for (const { width, fontSize } of widths) {
+        const page = await open("http://magpie.test/?mode=panel", { width, height: 640 }, `panel-${width}${fontSize ? "-larger-name" : ""}`);
+        if (fontSize) await page.addStyleTag({ content: `.ps-of { font-size: ${fontSize}px !important; }` });
         await page.locator('[data-ptab="routing"]').click();
         await page.locator(".pr-stage .ps-ag").nth(1).waitFor();
         await page.locator(".pr-stage .ps-dst").nth(1).waitFor();

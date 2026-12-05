@@ -123,7 +123,9 @@ const VIEWPORT = { width: 420, height: 900 };
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   test(engine + ": the Providers page's own groups", { timeout: 300000 }, async (t) => {
     assert(["chromium", "webkit"].includes(engine), "BROWSER must be chromium or webkit");
-    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium" }));
+    // Pixel equality uses one software paint path; other page suites keep
+    // Chromium's default accelerated rendering.
+    const browser = await (engine === "webkit" ? webkit.launch() : chromium.launch({ channel: "chromium", args: ["--disable-gpu"] }));
     t.after(() => browser.close());
     for (const lang of LANGS) {
       await t.test(lang, async () => {
@@ -150,9 +152,12 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
           await page.evaluate(() => document.activeElement.blur());
           // Force a full repaint on both sides. Chromium's incremental
           // rasterization can change the antialiasing of rounded controls.
-          const viewport = page.viewportSize();
-          await page.setViewportSize({ ...viewport, width: viewport.width + 1 });
-          await page.setViewportSize(viewport);
+          await page.evaluate(() => {
+            const view = document.querySelector("#view-providers"), display = view.style.display;
+            view.style.display = "none";
+            void view.offsetWidth;
+            view.style.display = display;
+          });
           await settled(page);
           // Sample the same pane from a viewport snapshot. Native element
           // snapshots can rasterize a clip's rounded corners differently.
@@ -188,6 +193,8 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
             name: e.className?.baseVal ?? e.className,
             rect: e.getBoundingClientRect().toJSON(),
             scroll: [e.scrollLeft, e.scrollTop],
+            style: Object.fromEntries(["color", "backgroundColor", "borderColor", "borderRadius", "boxShadow", "opacity", "filter", "maskImage", "transform"].map((k) => [k, getComputedStyle(e)[k]])),
+            hover: e.matches(":hover"), focus: e.matches(":focus"),
           })),
         }));
         const before = await still(page), beforeGeometry = await geometry();

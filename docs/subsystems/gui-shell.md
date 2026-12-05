@@ -2407,6 +2407,18 @@ v0.1.4166's release check waited on the dialog with no gateway
 [`install_test.go`](../../internal/update/install_test.go),
 `TestInstallWordsEveryLanguage` and `TestInstallDialogSaysTheDownloadCanGo`.
 
+## Routing panel name widths
+
+The tray panel's Routing stage keeps its agents at the left, magpie between
+agents and providers, and the provider's own name and computer ahead of the
+account text. Its equal wire gaps shrink with the stage width (`--ps-gap` in
+[`routing.css`](../../internal/gui/assets/plugins/routing/routing.css)), reserving
+room for the provider's identity with wider platform fonts; account text gives
+way before the provider's own name. The provider column's minimum is derived from the same gap. The
+window's Routing stage is unchanged. `panel-routing-balance.test.cjs` checks
+380/440/520px in both engines and every language, plus an enlarged provider name;
+geometry is read after the width observer settles.
+
 ## Verification
 
 The session readers include Cursor CLI chat stores, Cursor editor project

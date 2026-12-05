@@ -117,11 +117,14 @@ The provider page suite checks account switching, risk-confirmation interactions
 and group-page screenshots first, in a six-minute step. Account screenshots wait
 for the returned selection to redraw; risk tests activate the tile label apart
 from its interactive badge. Group-page comparisons settle matching redraws after
-forcing a full repaint and sample the pane from viewport snapshots. Equality
-remains exact; both images and their DOM geometry are kept on a mismatch. The suite also checks name masking, account-risk
+forcing a full repaint and sample the pane from viewport snapshots. This exact
+comparison uses Chromium's software paint path; the other suites keep its
+default acceleration. Equality remains exact; both images and their DOM geometry
+and computed paint styles are kept on a mismatch. The suite also checks name masking, account-risk
 marks and proxy selection at first sign-in. Token figures are checked with
 an enlarged German font as well, so the no-clipping check does not depend on
-Windows and Linux sharing font metrics. The strict menu-scroll fixture supplies
+Windows and Linux sharing font metrics. The panel's balanced-wire check also
+uses an enlarged provider name, keeping its computer whole before its account. The strict menu-scroll fixture supplies
 the imported token-statistics read without allowing unknown API calls. Static
 model-picker guards distinguish model selection from catalog-price and media-kind
 metadata menus; an unregistered model picker still fails the guard.

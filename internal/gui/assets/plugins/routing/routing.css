@@ -1360,11 +1360,10 @@ button.rt-cond:focus-visible { border-style: solid; border-color: var(--accent);
 /* the tray panel's Routing tab: a small stage, then the gateway's latest
    requests, two lines each */
 /* The agents' column is as wide as its widest agent, half of what magpie
-   and its two gaps leave at most (50% - (40px + 2 × 38px) / 2), so magpie
-   stands one gap past the agents as the providers stand one gap past it,
-   and the providers get the rest (Will, #feedback: short agents had wires
-   three times the providers' while "Remote Magpie (…)" was cut). */
-.pr-stage { position: relative; display: grid; grid-template-columns: minmax(0, max-content) 40px minmax(calc(50% - 58px), 1fr); column-gap: 38px; align-items: center; height: 104px; padding: 0 10px; border-radius: 11px; background: var(--card); box-shadow: var(--card-edge); overflow: hidden; }
+   and its two gaps leave at most (50% - 20px - gap). The equal gaps shrink
+   with the stage so the providers' own names stay whole with wider fonts;
+   the account is still the part that gives way (Will, #feedback). */
+.pr-stage { --ps-gap: min(38px, 5%); position: relative; display: grid; grid-template-columns: minmax(0, max-content) 40px minmax(calc(50% - 20px - var(--ps-gap)), 1fr); column-gap: var(--ps-gap); align-items: center; height: 104px; padding: 0 10px; border-radius: 11px; background: var(--card); box-shadow: var(--card-edge); overflow: hidden; }
 .ps-wires, .ps-sky { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
 .ps-wire { fill: none; stroke: var(--line); stroke-width: 1.5; stroke-linecap: round; transition: stroke .25s; }
 .ps-wire.on { stroke: color-mix(in srgb, var(--agent, var(--accent)) 55%, transparent); }

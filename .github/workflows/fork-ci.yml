@@ -90,6 +90,7 @@ jobs:
           node --check internal/gui/tests/group-history.test.cjs
           node --check internal/gui/tests/group-replay.test.cjs
           node --check internal/gui/tests/reader.cjs
+          node --check internal/gui/tests/sidebar-edge-fade.test.cjs
           node --check internal/gui/assets/updatesource.js
           node --check internal/gui/tests/provider-pass-errors.test.cjs
           node --test internal/gui/tests/nav-timeout.test.cjs internal/gui/tests/i18n-keys.test.cjs internal/gui/tests/i18n-en-no-cjk.test.cjs
@@ -307,6 +308,10 @@ jobs:
         run: |
           npm install --prefix .github/ui-preview --ignore-scripts --no-audit --no-fund
           .github/ui-preview/node_modules/.bin/playwright install --with-deps "$BROWSER"
+      - name: Sidebar screenshot/input regression
+        if: matrix.suite == 'upstream'
+        timeout-minutes: 5
+        run: node --test --test-concurrency=1 internal/gui/tests/sidebar-edge-fade.test.cjs
       - name: Real-page editor regressions (all five languages, wide and narrow)
         timeout-minutes: 60
         env:
@@ -407,7 +412,6 @@ jobs:
               internal/gui/tests/agent-suffix.test.cjs
               internal/gui/tests/key-name-mask.test.cjs
               internal/gui/tests/provider-first.test.cjs
-              internal/gui/tests/sidebar-edge-fade.test.cjs
               internal/gui/tests/panel-artifacts-hide.test.cjs
               internal/gui/tests/panel-artifacts.test.cjs
               internal/gui/tests/chat-page-heading.test.cjs

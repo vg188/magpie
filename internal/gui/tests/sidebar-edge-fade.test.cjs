@@ -43,16 +43,21 @@ async function inkAtEdge(page) {
   const box = await page.locator("#side .side-scroll").boundingBox();
   const bottom = box.y + box.height;
   const clip = { x: box.x, y: bottom - 3, width: box.width - 16, height: 2 };
-  const png = (await page.screenshot({ clip })).toString("base64");
+  // Snapshot the viewport, then read the same edge pixels from it. A native
+  // clipped snapshot can leave WPE WebKit's compositor unsynced with input.
+  const png = (await page.screenshot()).toString("base64");
   return page.evaluate(async ({ png, clip }) => {
     const img = new Image();
     img.src = "data:image/png;base64," + png;
     await img.decode();
     const c = document.createElement("canvas");
-    c.width = img.width; c.height = img.height;
+    const k = img.width / innerWidth;
+    const left = Math.floor(clip.x * k), top = Math.floor(clip.y * k);
+    c.width = Math.ceil((clip.x + clip.width) * k) - left;
+    c.height = Math.ceil((clip.y + clip.height) * k) - top;
     const x = c.getContext("2d");
-    x.drawImage(img, 0, 0);
-    const k = img.width / clip.width, d = x.getImageData(0, 0, c.width, c.height).data;
+    x.drawImage(img, -left, -top);
+    const d = x.getImageData(0, 0, c.width, c.height).data;
     const at = (px, py) => { const i = (py * c.width + px) * 4; return [d[i], d[i + 1], d[i + 2]]; };
     const ground = at(Math.floor(2 * k), 0);
     let most = 0;
@@ -112,7 +117,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         assert.ok(cut.top < cut.edge && cut.bottom > cut.edge && cut.more > 1, `${cut.name} is cut by the edge: ${JSON.stringify(cut)}`);
         await frames(page);
         await page.waitForTimeout(1300); // the overlay bar fades away first
-        if (artifacts) await page.screenshot({ path: path.join(artifacts, `edge-fade-${engine}-${size.name}-${lang}.png`), clip: { x: 0, y: 0, width: 240, height: size.height } });
+        if (artifacts) await page.screenshot({ path: path.join(artifacts, `edge-fade-${engine}-${size.name}-${lang}.png`) });
         const ink = await inkAtEdge(page);
         assert.ok(ink < 80, `${cut.name} is drawn at full ink over the foot's line (${ink})`);
         const mask = (sel) => page.locator(sel).evaluate((b) => { const s = getComputedStyle(b); return s.maskImage || s.webkitMaskImage || "none"; });
@@ -146,7 +151,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
         await page.waitForFunction(() => !document.querySelector("#side .nav-sub.moving"));
         await frames(page);
         assert.ok(await page.locator(".side-foot").evaluate((f) => f.scrollHeight > f.clientHeight + 1), "the foot overflows");
-        if (artifacts) await page.screenshot({ path: path.join(artifacts, `edge-fade-${engine}-${size.name}-${lang}-foot.png`), clip: { x: 0, y: 0, width: 240, height: 340 } });
+        if (artifacts) await page.screenshot({ path: path.join(artifacts, `edge-fade-${engine}-${size.name}-${lang}-foot.png`) });
         assert.deepEqual(await page.locator(".side-foot").evaluate((f) => [f.classList.contains("more-above"), f.classList.contains("more-below")]), [true, false]);
         assert.match(await mask(".side-foot"), /#000 1px|rgb\(0, 0, 0\) 1px/, "the foot's line stays whole");
 

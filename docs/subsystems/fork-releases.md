@@ -100,7 +100,12 @@ check uses the matrix engine too, so neither browser job launches an uninstalled
 second browser.
 Upstream page regressions cover model/key names and picks, remote local models,
 sidebars and panels, Sessions and Usage scopes, forwarded artifacts, privacy,
-shared instructions and Library plugin updates. The provider page suite also
+shared instructions and Library plugin updates. The sidebar edge test runs
+first, in its own five-minute upstream-job step, so its screenshot/input
+path is checked before long suites and an input stall fails early. It captures the viewport and samples the same bottom-edge pixels
+in a canvas, rather than leaving WPE WebKit on a native clipped snapshot before
+wheel input; mask, ink and fit assertions remain unchanged.
+The provider page suite also
 checks name masking, account-risk marks and proxy selection at first sign-in. Rule-mode JSON/SSE destination
 checks also exercise the imported Interactions API through the same gateway
 selection path. These are verification

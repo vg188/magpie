@@ -107,7 +107,9 @@ Upstream page regressions cover model/key names and picks, remote local models,
 sidebars and panels, Sessions and Usage scopes, forwarded artifacts, privacy,
 shared instructions and Library plugin updates. The synchronized speech-model
 picks, release-note switch, whole-folder skill updates, first-token labels and
-routing trace repaint tests run in both browser engines as well. Imported regressions also cover
+routing trace repaint tests run in both browser engines as well. The token row's
+credit estimates and exclusions, and the monthly-refill day input, keep their
+synchronized regressions in those page lists. Imported regressions also cover
 provider budgets, account controls, decision-classifier drafts, empty-list
 history, routing savings in the chosen currency, group token trends,
 in-flight-number repainting, sixty-request retention, panel balance and

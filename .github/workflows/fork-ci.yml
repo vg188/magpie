@@ -343,6 +343,7 @@ jobs:
               internal/gui/tests/budget.test.cjs
               internal/gui/tests/claude-lean-prompt-setting.test.cjs
               internal/gui/tests/key-rate-closed.test.cjs
+              internal/gui/tests/key-own-balance.test.cjs
               internal/gui/tests/provider-mask.test.cjs
               internal/gui/tests/provider-name-mask.test.cjs
               internal/gui/tests/risk-marks.test.cjs

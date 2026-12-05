@@ -44,6 +44,7 @@ func TestCustomRetryRuleModeFirstTokenPolicy(t *testing.T) {
 			policy.Rules[0].Response = &provider.RetryResponse{Status: 529, Type: "first_token_policy", Message: "provider owns the first-token timeout"}
 			if tt.continuous {
 				policy.UntilCanceled, policy.MaxRetries, policy.MaxElapsedMS = true, 0, 1
+				policy.Rules[0].DelayMS, policy.Rules[0].MaxDelayMS = 100, 100
 			}
 			customPolicyOn(t, "a", policy)
 			s := New()

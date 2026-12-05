@@ -350,6 +350,8 @@ jobs:
               internal/gui/tests/provider-detect-draft.test.cjs
             ) ;;
             routing) files=(
+              internal/gui/tests/routing-live-numbers-only.test.cjs
+              internal/gui/tests/routing-past-sixty.test.cjs
               internal/gui/tests/gallery-skeleton.test.cjs
               internal/gui/tests/routing-group-credits-first.test.cjs
               internal/gui/tests/gallery-classifier.test.cjs
@@ -398,6 +400,8 @@ jobs:
               internal/gui/tests/menu-input-scroll.test.cjs
             ) ;;
             upstream) files=(
+              internal/gui/tests/panel-routing-balance.test.cjs
+              internal/gui/tests/wallpaper-ground.test.cjs
               internal/gui/tests/find-here.test.cjs
               internal/gui/tests/library-some-agents.test.cjs
               internal/gui/tests/mask-title-redrawn.test.cjs

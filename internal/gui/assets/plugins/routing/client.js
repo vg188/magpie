@@ -130,6 +130,10 @@ function routingPage(part) {
   sky.setAttribute("class", "rt-sky");
   sky.setAttribute("aria-hidden", "true");
   stage.append(wires, flows, srcs, hub, list, sky);
+  // the dots held at their accounts, faded together (slowTick)
+  const heldG = document.createElementNS(NS, "g");
+  heldG.setAttribute("class", "rt-held");
+  sky.appendChild(heldG);
   const foot = el("div", "rt-foot");
   const cap = el("p", "rt-cap");
   cap.setAttribute("aria-live", "polite");
@@ -2577,15 +2581,16 @@ function routingPage(part) {
   let flowAsked = 0, sight = null, scrolled = 0;
   // The copies' dashes move 8px each .7s (--rt-dash on flows), and a dot
   // held at an account while it answers fades to .45 and back each 1.2s
-  // (--rt-held on sky), both set from a timer 15 times a second, not by
-  // CSS animations: Chromium draws an animated dash offset, or an SVG
-  // dot's opacity under its drop shadow, on the main thread every frame,
-  // and each flowing wire spans the stage. With five requests in flight
-  // the Routing page took a quarter of a core and more in WebView2
-  // (chenxiang, #5467). The timer runs only while a wire flows or a dot
-  // is held and in sight. With motion reduced (the system's or Settings')
+  // (the opacity of the group they are in), both set from a timer 15
+  // times a second, not by CSS animations: Chromium draws an animated
+  // dash offset, or an SVG dot's opacity under its drop shadow, on the
+  // main thread every frame, and each flowing wire spans the stage. With
+  // five requests in flight the Routing page took a quarter of a core and
+  // more in WebView2 (chenxiang, #5467). The timer runs only while a wire
+  // flows or a dot is held and in sight.
+  // With motion reduced (the system's or Settings')
   // nothing moves, but what is in flight still shows: the flowing wires
-  // fade to .45 and back each 1.2s instead (--rt-fade on flows), and the
+  // fade to .45 and back each 1.2s instead (the opacity of flows), and the
   // held dot fades as it does with motion on. Standing still, a request
   // in flight read as one over, and the Windows app's Routing page as
   // having lost its animation (vantiboolean).
@@ -2596,17 +2601,22 @@ function routingPage(part) {
     if (!slowNeeded()) {
       // stopped where it was, a dot held on would stay faded and still
       clearInterval(slowTimer); slowTimer = 0;
-      for (const k of ["--rt-dash", "--rt-fade"]) flows.style.removeProperty(k);
-      sky.style.removeProperty("--rt-held");
+      flows.style.removeProperty("--rt-dash");
+      flows.style.removeProperty("opacity");
+      heldG.style.removeProperty("opacity");
       return;
     }
     const now_ = performance.now(), fade = (1 - .55 * (1 - Math.cos(2 * Math.PI * (now_ % 1200) / 1200)) / 2).toFixed(3);
+    // a fade is the opacity of the one layer or group it fades: a custom
+    // property set on the layer is inherited, and Chromium worked out the
+    // style of every wire and dot under it again 15 times a second, a
+    // cost that grew with the requests in flight (9Unscientific on X)
     if (flowing.size) {
-      const calm_ = still();
-      flows.style.setProperty(calm_ ? "--rt-fade" : "--rt-dash", calm_ ? fade : (-(now_ % 700) / 700 * 8).toFixed(2) + "px");
-      flows.style.removeProperty(calm_ ? "--rt-dash" : "--rt-fade");
+      if (still()) { flows.style.opacity = fade; flows.style.removeProperty("--rt-dash"); }
+      else { flows.style.setProperty("--rt-dash", (-(now_ % 700) / 700 * 8).toFixed(2) + "px"); flows.style.removeProperty("opacity"); }
     }
-    if (holds.size) sky.style.setProperty("--rt-held", fade);
+    if (holds.size) heldG.style.opacity = fade;
+    else heldG.style.removeProperty("opacity");
   }
   function slowMove() {
     if (slowTimer || !slowNeeded()) return;
@@ -2974,6 +2984,25 @@ function routingPage(part) {
     if (r) { r.order ||= []; r.tries ||= []; r.left ||= []; }
     return r;
   };
+  // liveOnly: b is a, sent again with only its reply's running numbers
+  // moved (the gateway's liveBytes): what a reply under way has had, when
+  // it last wrote and what that is worth. A stream's every write sends it
+  // again, so with requests under way each trace answer is mostly these
+  const LIVE_KEYS = new Set(["seq", "bytes", "contentAt", "estTok"]);
+  function liveOnly(a, b) {
+    if (!a || !b || a.done || b.done) return false;
+    let n = 0;
+    for (const k in b) {
+      if (!Object.hasOwn(b, k) || LIVE_KEYS.has(k)) continue;
+      n++;
+      const x = a[k], y = b[k];
+      if (x === y) continue;
+      if (!x || !y || typeof x !== "object" || typeof y !== "object" || JSON.stringify(x) !== JSON.stringify(y)) return false;
+    }
+    for (const k in a) if (Object.hasOwn(a, k) && !LIVE_KEYS.has(k)) n--;
+    return n === 0;
+  }
+  const liveShape = (r) => digits(liveParts(probeOf(r)).map((p) => p[0]).join("|"));
 
   // wayOf is the route a request went by, as the stage heads it: its
   // routing group, or the provider its model is of. A key of its own, no
@@ -6336,8 +6365,22 @@ function routingPage(part) {
   // renderAll redraws once a frame, however many trace updates and plays
   // asked for it in between (#308), and not at all while nobody sees the
   // page: coming back into sight redraws it (see resume)
-  let drawing = 0;
+  let drawing = 0, painting = 0;
   function renderAll() { if (!drawing) drawing = requestAnimationFrame(drawAll); }
+  // paintNumbers: a reply's running numbers, in its row and on the stage,
+  // once a frame; a whole draw on its way paints them too
+  function paintNumbers() {
+    if (painting || drawing) return;
+    painting = requestAnimationFrame(() => {
+      painting = 0;
+      if (drawing || !shown()) return;
+      render();
+      // a row holds its route as last drawn: the one sent since, numbers
+      // and all, is the one painted (and picked, clicked)
+      if (!day) for (const [id, x] of reqRows) { const r = routes.get(id); if (r && x.r && !x.r.done) x.r = r; }
+      livePaint();
+    });
+  }
   function drawAll() {
     drawing = 0;
     if (!shown()) return;
@@ -6438,6 +6481,7 @@ function routingPage(part) {
     const routes = src(); // a replay's, if it is one
     let r = routes.get(id);
     const g = gen;
+    if (!r) { if (playing.get(id) === g) playing.delete(id); return; } // let go of already
     playing.set(id, g);
     // live, it flies, and the card stays on the request it tells of
     cur = rp ? r : told() || r;
@@ -6499,11 +6543,13 @@ function routingPage(part) {
         away(carrier);
         carrier = null;
         dot.classList.add("held");
+        heldG.appendChild(dot);
         holds.add(dot);
         rest(dot, () => wiresNow(seat).map((p) => ({ p })));
         slowMove();
         await until(() => g !== gen || rt().tries[i].done);
         holds.delete(dot);
+        sky.appendChild(dot);
         if (g !== gen) break;
         r = rt();
         if (!routes.has(id)) break;
@@ -6950,7 +6996,7 @@ function routingPage(part) {
   // drew. Out of sight it asks nothing; in sight again it asks once for all
   // that changed meanwhile, and plays only the requests still under way
   const inSight = () => !document.hidden && (shown() || !!(pBox && pShown()));
-  let heard = false, sightWait = null, caught = false;
+  let heard = false, sightWait = null, caught = false, restSaid = "";
   function inSightAgain() {
     if (sightWait && inSight()) { const go = sightWait; sightWait = null; go(); }
   }
@@ -6994,10 +7040,20 @@ function routingPage(part) {
         const was = d.seq < seq ? 0 : seq;
         seq = d.seq;
         const first = !loaded;
-        const fresh = [];
+        let fresh = [];
+        // only the numbers of replies under way moved (liveOnly): what is
+        // drawn of them is painted in place, not the page again
+        const rest = JSON.stringify([d.totals ?? null, d.lifted ?? null, d.by ?? null]);
+        let numbers = !first && !caught && rest === restSaid;
+        restSaid = rest;
+        const had = routes.size, moved = [];
         for (const r of d.routes) {
-          if (!routes.has(r.id) && !first && r.seq > was) fresh.push(r.id);
+          const old = routes.get(r.id);
+          if (!old && !first && r.seq > was) fresh.push(r.id);
           routes.set(r.id, whole(r));
+          // numbers grown a digit or a unit (999 B, 1.0 KiB) can want their
+          // column wider (shapes): the list is measured and drawn again
+          if (numbers && (!liveOnly(old, r) || liveShape(old) !== liveShape(r))) moved.push(r.id);
         }
         // one heard of as under way that the gateway has let go of since
         // (finished and trimmed while the page was out of sight) is not
@@ -7007,6 +7063,11 @@ function routingPage(part) {
           for (const [id, r] of routes) if (!r.done && !kept.has(id)) routes.delete(id);
         }
         for (const id of [...routes.keys()].sort((a, b) => a - b).slice(0, -60)) routes.delete(id);
+        // with more than 60 under way, the oldest are sent again each time
+        // and let go of again here at once: neither new nor moved
+        fresh = fresh.filter((id) => routes.has(id));
+        if (moved.some((id) => routes.has(id))) numbers = false;
+        if (routes.size !== had) numbers = false; // one gone: the list is another
         const back = caught;
         caught = false;
         loaded = true;
@@ -7041,6 +7102,12 @@ function routingPage(part) {
             cur = newest();
             if (cur) { sync(true); say(affWhy(cur, true) || ruleWhy(cur, true) || firstWhy(cur)); }
           }
+          // only replies' numbers moved: those numbers are painted where
+          // they are shown, and nothing else is drawn again. With requests
+          // under way the gateway answers with every one of them 4 times a
+          // second, and the whole page drawn again for each answer grew with
+          // how many were going at once (9Unscientific on X: 并发上来卡的要命)
+          if (numbers && !back) { wake(); paintNumbers(); continue; }
           // back in sight to requests that came while away: live again
           if (back) backToPick(true);
           if (!pinned && !rp) {
@@ -13261,7 +13328,10 @@ function routingPage(part) {
       const n = pNode("d:" + k), d = dst.get(k);
       keep.add("d:" + k);
       n.node.className = "ps-node ps-dst " + (d.how || "ok");
-      const name = el("span", "ps-name", d.name);
+      // the provider's own name (with its computer, a Remote magpie's) is
+      // kept whole; only the account after it gives way (Will, #feedback)
+      const name = el("span", "ps-name");
+      name.append(el("span", "ps-of", d.name));
       if (d.sub) name.append(el("small", "", d.sub));
       n.node.replaceChildren(el("i"), name);
       n.node.title = d.sub ? `${d.name} · ${d.sub}` : d.name;

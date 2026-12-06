@@ -1,5 +1,10 @@
 # Dropdown browser regression
 
+`routing-saved.test.cjs` reads related geometry in a single browser snapshot.
+Savings and token reads may redraw a row after it first becomes visible; the
+snapshot waits for drawn boxes, without waiting for the asserted widths or gaps
+to become correct. Sidebar, card, logo/name and narrow-layout bounds stay exact.
+
 The fork's `group-history.test.cjs` also checks Rule mode's unmatched
 destination and rejection in its version diff and restore.
 `group-replay.test.cjs` also keeps rejected exclusive selections separate

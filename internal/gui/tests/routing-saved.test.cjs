@@ -118,6 +118,20 @@ async function open(t, engine, { lang = "en", width = 1280, web = false, answer 
 }
 const noPlaceholder = (s) => assert(!/\{[a-z]+\}/.test(s), `a placeholder left in ${JSON.stringify(s)}`);
 
+// Savings and token reads can redraw a visible group between two locator
+// measurements. Take all related boxes in one browser task, and wait only
+// for the nodes to be drawn, never for their geometry to meet the assertions.
+async function boxes(page, selectors) {
+  const snapshot = await page.waitForFunction((selectors) => {
+    const rects = selectors.map((s) => document.querySelector(s)?.getBoundingClientRect());
+    if (rects.some((r) => !r || !r.width || !r.height)) return null;
+    return rects.map(({ x, y, width, height }) => ({ x, y, width, height }));
+  }, selectors, { timeout: boot });
+  try { return await snapshot.jsonValue(); }
+  finally { await snapshot.dispose(); }
+}
+
+
 for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium", "webkit"])) {
   for (const [lang, w] of Object.entries(words)) {
     test(`${engine} ${lang}: the sidebar and the groups page say what routing saved`, async (t) => {
@@ -132,7 +146,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert(tip.includes("$12.50") && tip.includes("$63.80"), tip);
       noPlaceholder(tip);
       // over Settings, in the sidebar's foot
-      const [card, prefs] = await Promise.all([side.boundingBox(), page.locator("#side #prefs").boundingBox()]);
+      const [card, prefs] = await boxes(page, ["#side .side-foot .sv-side", "#side #prefs"]);
       assert(card.y + card.height <= prefs.y + 0.5, `over Settings: ${JSON.stringify({ card, prefs })}`);
 
       const hero = page.locator("#view-groups .sv-hero");
@@ -142,7 +156,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
       assert(sub.includes("$12.50") && sub.includes("$63.80"), sub);
       noPlaceholder(sub + (await hero.textContent()));
       // over the groups, each group's share most saved first
-      const [h, first] = await Promise.all([hero.boundingBox(), page.locator('#view-groups .rt-group[data-id="mix"]').boundingBox()]);
+      const [h, first] = await boxes(page, ["#view-groups .sv-hero", '#view-groups .rt-group[data-id="mix"]']);
       assert(h.y + h.height <= first.y, "over the groups");
       assert.deepEqual(await hero.locator(".sv-gname").allTextContents(), ["Mix", "Even"]);
       assert.equal(await hero.locator(".sv-chart polygon").count(), 1, "the room between the lines drawn");
@@ -279,7 +293,7 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     const { page, errors } = await open(t, engine, { name: "-logos" });
     const row = page.locator('#view-groups .rt-group[data-id="mix"]');
     await row.waitFor({ timeout: boot });
-    const [handle, name] = await Promise.all([row.locator("> .rt-ghandle").boundingBox(), row.locator(".nm b").boundingBox()]);
+    const [handle, name] = await boxes(page, ['#view-groups .rt-group[data-id="mix"] > .rt-ghandle', '#view-groups .rt-group[data-id="mix"] .nm b']);
     assert(handle.width <= 24, `the logo cell ${handle.width}px`);
     assert(name.x - (handle.x + handle.width) <= 13, `the name ${name.x - handle.x - handle.width}px after it`);
     assert.deepEqual(errors, []);
@@ -291,10 +305,9 @@ for (const engine of (process.env.BROWSER ? [process.env.BROWSER] : ["chromium",
     await hero.waitFor({ timeout: boot });
     const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     assert(over <= 0, `no sideways scroll (${over}px)`);
-    const [h, big] = await Promise.all([hero.boundingBox(), hero.locator(".sv-big").boundingBox()]);
+    const [h, big, k, share, pers] = await boxes(page, ["#view-groups .sv-hero", "#view-groups .sv-hero .sv-big", "#view-groups .sv-hero .sv-top .sv-k", "#view-groups .sv-hero .sv-share", "#view-groups .sv-hero .sv-pers"]);
     assert(big.x + big.width <= h.x + h.width, "the figure inside its card");
     // the label and Share on one line, the periods under them
-    const [k, share, pers] = await Promise.all([".sv-top .sv-k", ".sv-share", ".sv-pers"].map((q) => hero.locator(q).boundingBox()));
     assert(Math.abs(k.y + k.height / 2 - (share.y + share.height / 2)) < 4, "Share beside the label");
     assert(pers.y >= share.y + share.height, "the periods under them");
     assert.deepEqual(errors, []);

@@ -1257,6 +1257,8 @@ function routingPage(part) {
           // The allowance window used for pace, which may be shorter than a week.
           const left = known0(f.due) ? Math.min(100, Math.round((f.pace || 0) * Math.max(1, (at(f.due) - at(r.time)) / 36e5))) : null;
           if (left !== null && f.dueBy === "expiry") return t("Use before expiry: {who} has the most credits expiring per hour until they expire — {n} of its allowance expires in {d}.", { who: w, n: pct(left), d: dur(at(f.due) - at(r.time)) });
+          // its short window (the five hours) caps what of its week it can spend before it renews
+          if (known0(f.due) && f.dueBy === "short") return t("Use before expiry: {who} has the most it can still use per hour, its short window counted — {n} of that window left, resets in {d}.", { who: w, n: pct(f.dueLeft || 0), d: dur(at(f.due) - at(r.time)) });
           if (left !== null && f.dueBy === "reset") return t("Use before expiry: {who} has the most remaining allowance per hour until one of its Codex resets about to run out is used by itself — {n} left, used in {d}.", { who: w, n: pct(left), d: dur(at(f.due) - at(r.time)) });
           return left !== null
             ? t("Use before expiry: {who} has the most remaining allowance per hour until reset — {n} left, resets in {d}.", { who: w, n: pct(left), d: dur(at(f.due) - at(r.time)) })
@@ -7508,6 +7510,7 @@ function routingPage(part) {
     try { next = groupsFrom(await api("groups")); } catch { return; }
     if (quiet === true && groups && JSON.stringify(next) === JSON.stringify(groups)) return;
     groups = next;
+    galShareShow(); // after the await, so the gallery's head is made
     if (pBox) renderPanel();
     if (headOf) header(...headOf);
     if (!gEdit && !gsec.contains(document.activeElement)) renderGroups(); // not under someone's hands
@@ -8022,6 +8025,37 @@ function routingPage(part) {
       + (s.unpriced > 0 ? " " + t(s.unpriced === 1 ? "{n} call had no known price and is not counted" : "{n} calls had no known price and are not counted", { n: s.unpriced }) + "." : "");
     return line;
   }
+  // creditParts: the windows set aside that w, a whole counted in
+  // credits, adds up (WorkBuddy's Credits and Extra credits under its
+  // Total credits): those that renew with it, by a reset of their own,
+  // and those that don't, each package ending on its own day. Null
+  // unless both kinds are there and their limits make w's
+  function creditParts(q, w) {
+    const ps = (q?.windows || []).filter((x) => x.aside && x.limit > 0 && !x.text && x.unit === w.unit);
+    const sum = ps.reduce((a, x) => a + x.limit, 0);
+    if (!(Math.abs(sum - w.limit) <= 0.005 * w.limit)) return null;
+    const renew = ps.filter((x) => x.resetsAt), keep = ps.filter((x) => !x.resetsAt);
+    return renew.length && keep.length ? { renew, keep } : null;
+  }
+  // wholeCredits: what w holds this window, in its credits: the limit
+  // of what renews with it, and of what doesn't only what is left. An
+  // extra pool's limit is every package it was ever given, not this
+  // month's (chen in #help: "13M / 36M" had the extra credits' whole
+  // history in it)
+  function wholeCredits(q, w) {
+    const p = creditParts(q, w);
+    if (!p) return w.limit;
+    return p.renew.reduce((a, x) => a + x.limit, 0) + p.keep.reduce((a, x) => a + Math.max(0, x.limit - Math.max(0, x.amount || 0)), 0);
+  }
+  // lapsing: what of left ends before w starts again, in tokens at per
+  // a unit, and when the first of it does (runsOutAt, runsOut: WorkBuddy's
+  // extra credits come in packages that each end on their own day). Only
+  // the soonest batch is told, so it is at least that (chen in #help)
+  function lapsing(w, left, per) {
+    const at = w.runsOutAt ? Date.parse(w.runsOutAt) : 0, end = w.resetsAt ? Date.parse(w.resetsAt) : 0;
+    if (!(at > Date.now() && end > at && w.runsOut > 0 && left > 0)) return {};
+    return { lapse: Math.round(Math.min(w.runsOut, left) * per), lapseAt: at };
+  }
   // windowTokens: what an account's window holds in tokens, whole and
   // left, and how that was told (how): its own count when the vendor
   // counts in tokens (a Marvis key's 10,000,000 token); in a window
@@ -8029,28 +8063,53 @@ function routingPage(part) {
   // models costs there (rate: /api/usage/groups' rates, from what the
   // calls said they cost), so a group of a dear model is told fewer
   // tokens than one of a cheap model on the same accounts (chen on
-  // Discord); else its whole as the Usage page reckons it (WindowHolds:
-  // what magpie routed through the account in it, over the share used)
-  // times the share left. Null when none is known: under 5% used, no
-  // reset clock, nothing routed in it yet
+  // Discord); in a window whose vendor tells only a share used, its
+  // whole in money (spend: what magpie spent through it at API prices
+  // over how far the share fell, chen on Discord again) over what a
+  // million of the group's tokens cost there at those prices (cost:
+  // /api/usage/groups' costs, else the account's own calls'); else its
+  // whole as the Usage page reckons it (WindowHolds: what magpie routed
+  // through the account in it, over the share used) times the share
+  // left. Null when none is known: under 5% used, no reset clock,
+  // nothing routed in it yet, readings that don't bear it out
   const CREDIT_UNIT = /credit|积分|^pts$|^points?$/i;
-  function windowTokens(w, rate) {
+  function windowTokens(w, rate, cost, q) {
     if (!w || w.notReadSince) return null;
     const unit = String(w.unit || "").trim(), used = Math.max(0, w.amount || 0);
-    if (w.limit > 0 && /^tokens?$/i.test(unit)) return { whole: w.limit, left: Math.max(0, w.limit - used), how: "tokens" };
+    if (w.limit > 0 && /^tokens?$/i.test(unit)) { const left = Math.max(0, w.limit - used); return { whole: w.limit, left, how: "tokens", ...lapsing(w, left, 1) }; }
     if (w.limit > 0 && rate?.perM > 0 && CREDIT_UNIT.test(unit)) {
-      const per = 1e6 / rate.perM;
-      return { whole: Math.round(w.limit * per), left: Math.round(Math.max(0, w.limit - used) * per), how: "credits" };
+      const per = 1e6 / rate.perM, left = Math.max(0, w.limit - used), whole = wholeCredits(q, w);
+      return { whole: Math.round(Math.max(left, whole) * per), left: Math.round(left * per), how: "credits", split: whole !== w.limit, ...lapsing(w, left, per) };
+    }
+    // a provider whose calls price themselves in credits is told by them
+    // or not at all: what magpie routed leaves use outside magpie out
+    if (rate && w.limit > 0 && CREDIT_UNIT.test(unit)) return null;
+    const perM = cost?.perM > 0 ? cost.perM : w.spend?.perM;
+    if (w.spend?.cost > 0 && perM > 0) {
+      const per = 1e6 / perM;
+      return { whole: Math.round(w.spend.cost * per), left: Math.round(w.spend.cost * leftOf(w) * per), how: "spend" };
     }
     const whole = w.holds?.tokens;
     return whole > 0 ? { whole, left: Math.round(whole * leftOf(w)), how: "holds" } : null;
   }
   // notCounted: why an account's window holds no figure, in a few words,
-  // each of the Usage page's reasons (holdsWhy) its own
-  function notCounted(q, w) {
+  // each of the Usage page's reasons (holdsWhy) its own, and first why
+  // its spend against its share used (spendWhy) bore none out
+  function notCounted(q, w, rate) {
     if (q.error) return t("magpie couldn't read its usage");
     if (!w) return t("its vendor tells no share used");
     if (w.notReadSince) return t("not read since its window started again");
+    if (rate && !(rate.perM > 0) && CREDIT_UNIT.test(String(w.unit || "").trim())) return t("too few calls here said what they cost to price its tokens ({calls} of {need})", { calls: rate.calls || 0, need: 3 }); // priceCalls in group_tokens.go
+    const spendWhy = {
+      short: t("its window starts again every few hours, too soon to reckon from"),
+      few: t("too few readings of its share used to reckon from"),
+      still: t("its share used has moved too little to reckon from"),
+      outside: t("too much of it was used outside magpie to reckon from"),
+      unsteady: t("its share used doesn't follow magpie's spend closely enough"),
+      unpriced: t("some of magpie's calls through it have no known price"),
+      none: t("magpie sent nothing through it in this window"),
+    }[w.spendWhy];
+    if (spendWhy) return spendWhy;
     return {
       low: t("under 5% used, too little to reckon from"),
       clock: t("its vendor tells no reset time"),
@@ -8075,8 +8134,8 @@ function routingPage(part) {
       const { key, subs } = memberCards(i);
       if (seen.has(key) || !subs.length) continue;
       seen.add(key);
-      const rate = gTokens?.rates?.[g.id]?.[i.provider];
-      const p = { name: i.cards ? subs[0].name || key : i.name || i.provider, whole: 0, left: 0, n: 0, all: 0, out: [], ws: [], how: new Set(), rate };
+      const rate = gTokens?.rates?.[g.id]?.[i.provider], cost = gTokens?.costs?.[g.id]?.[i.provider];
+      const p = { name: i.cards ? subs[0].name || key : i.name || i.provider, whole: 0, left: 0, n: 0, all: 0, out: [], ws: [], how: new Set(), rate, cost };
       for (const q of subs) {
         // its windows as its plan bar has them: a model family's one
         // window (familyWindows), a balance alone no plan
@@ -8084,9 +8143,10 @@ function routingPage(part) {
         if (!q.error && !ws.length) continue;
         if (!q.error && ws.every((w) => w.unlimited)) continue; // nothing to count
         p.all++;
-        const w = q.error ? null : barWindow(ws), got = w && windowTokens(w, rate);
-        if (got) { p.whole += got.whole; p.left += got.left; p.n++; p.ws.push(w); p.how.add(got.how); }
-        else p.out.push({ who: q.user ? accountShownOf(provById(q.provider), q.user) : q.name || key, why: notCounted(q, w) });
+        const w = q.error ? null : barWindow(ws), got = w && windowTokens(w, rate, cost, q);
+        if (got) { p.whole += got.whole; p.left += got.left; p.n++; p.ws.push(w); p.how.add(got.how); if (got.split) p.split = true;
+          if (got.lapse) { p.lapse = (p.lapse || 0) + got.lapse; p.lapseAt = Math.min(p.lapseAt || Infinity, got.lapseAt); } }
+        else p.out.push({ who: q.user ? accountShownOf(provById(q.provider), q.user) : q.name || key, why: notCounted(q, w, rate) });
       }
       if (!p.all) continue;
       out.whole += p.whole;
@@ -8129,9 +8189,25 @@ function routingPage(part) {
         lines.push("• " + p.name + (names ? " · " + names : "") + (soon ? " · " + resetInText(soon) : "") + ": "
           + (p.whole ? t("≈ {n} of {whole} tokens left", { n: fmtN(p.left), whole: fmtN(p.whole) }) : t("not reckoned yet"))
           + " · " + t("{n} of {total} accounts", { n: p.n, total: p.all }));
-        if (p.how.has("credits")) lines.push("   " + t(p.rate.byUse ? "at ≈ {n} credits per 1M tokens, what {models} cost here, weighed by the group's own use ({calls} calls)"
+        if (p.how.has("credits")) lines.push("   " + t(p.rate.average ? "at ≈ {n} credits per 1M tokens, what every call here cost together, as no call of {models} said its cost ({calls} calls)"
+          : p.rate.byUse ? "at ≈ {n} credits per 1M tokens, what {models} cost here, weighed by the group's own use ({calls} calls)"
           : "at ≈ {n} credits per 1M tokens, what {models} cost here, each alike ({calls} calls)",
         { n: fmtN(Math.round(p.rate.perM)), models: (p.rate.models || []).join(", "), calls: p.rate.calls }));
+        // groupRate.fit: each model priced at the group's own input, output and cache reads
+        if (p.how.has("credits") && p.rate.fit) lines.push("   " + t("priced by the group's own mix of input, output and cache reads"));
+        if (p.split) lines.push("   " + t("extra credits don't start again with the plan's, so they count by what is left of them"));
+        if (p.how.has("spend")) {
+          // the whole in money, from magpie's spend against the share's
+          // fall, and what a million of the group's tokens cost there
+          const sp = p.ws.filter((w) => w.spend?.cost > 0).map((w) => w.spend);
+          const whole = sp.reduce((a, x) => a + x.cost, 0);
+          lines.push("   " + t(sp.every((x) => x.sure === "measured") ? "≈ {cost} a window at API prices: what magpie spent through it until it ran out"
+            : sp.some((x) => x.sure === "medium") ? "≈ {cost} a window at API prices, a rough fit of magpie's spend through it against its share used"
+              : "≈ {cost} a window at API prices, from magpie's spend through it against its share used", { cost: usd(whole) }));
+          lines.push("   " + (p.cost?.perM > 0 ? t("at ≈ {n} per 1M tokens, what {models} cost at API prices", { n: usd(p.cost.perM), models: (p.cost.models || []).join(", ") })
+            : t("at ≈ {n} per 1M tokens, what its calls cost at API prices", { n: usd(sp[0].perM) })));
+        }
+        if (p.lapse) lines.push("   " + t("at least {n} of the tokens left run out before it starts again, the first {when}", { n: fmtN(p.lapse), when: resetClock(new Date(p.lapseAt)) }));
         if (p.how.has("holds")) lines.push("   " + t("from the tokens magpie sent through it over the share used: use outside magpie makes it low"));
         if (p.how.has("tokens")) lines.push("   " + t("counted in tokens by its vendor"));
         for (const o of p.out) lines.push("   " + o.who + ": " + o.why);
@@ -8221,14 +8297,14 @@ function routingPage(part) {
   // drawn, as askSavings is. The groups are drawn again only when a
   // group's days or rates changed: an answer with neither, as before
   // it, moves nothing
-  let gTokens = null, gTokensAt = 0, gTokensSaid = "[{},{}]";
+  let gTokens = null, gTokensAt = 0, gTokensSaid = "[{},{},{}]";
   async function askTokens() {
     if (!groups || document.body.classList.contains("panel") || Date.now() - gTokensAt < 60000) return;
     gTokensAt = Date.now();
     let got;
     try { got = await api("usage/groups"); } catch { return; }
     const ok = got && Array.isArray(got.days) && got.groups && typeof got.groups === "object" && !Array.isArray(got.groups);
-    const said = JSON.stringify(ok ? [got.groups, got.rates || {}] : [{}, {}]);
+    const said = JSON.stringify(ok ? [got.groups, got.rates || {}, got.costs || {}] : [{}, {}, {}]);
     gTokens = ok ? got : null;
     if (said === gTokensSaid) return;
     gTokensSaid = said;
@@ -8626,6 +8702,7 @@ function routingPage(part) {
         const st = await api("groups/publish", { id: g.id, meta: { title: title.value.trim() || g.name, description: about.value.trim(), author: by.value.trim(), public: pcb.checked } });
         groups = groupsFrom(st);
         renderGroups();
+        galAgain();
         const url = st.published.url;
         if (mine) status(t("{name} updated at {url}", { name: g.name, url }), "ok");
         else await copy(url, g.name, null, t("{name} is shared: its link is copied", { name: g.name }));
@@ -8650,6 +8727,7 @@ function routingPage(part) {
         try {
           groups = groupsFrom(await api("groups/unpublish", { id: g.id }));
           renderGroups();
+          galAgain();
           status(t("{name} is no longer shared", { name: g.name }), "ok");
           closeConfirmAsk();
         } catch (err) { stop.disabled = false; status(err.message, "err"); }
@@ -9776,7 +9854,53 @@ function routingPage(part) {
   galQ.setAttribute("aria-label", galQ.placeholder);
   let galTimer = 0;
   galQ.oninput = () => { clearTimeout(galTimer); galTimer = setTimeout(() => { gComm.q = galQ.value.trim(); askGallery(0); }, 300); };
-  const galSort = () => segs([["top", t("Most used")], ["new", t("Newest")]], gComm.sort, (s) => { gComm.sort = s; askGallery(0); });
+  // the gallery's orders, site/groups.js's: the most used this week, the
+  // most new users and likes this week, the most liked, the newest
+  const GAL_SORTS = [["top", "Most used"], ["hot", "Most popular"], ["liked", "Most liked"], ["new", "Newest"]];
+  // galSort is the gallery's order, picked from a menu as the Plugins
+  // page's Sort is: four don't fit a narrow window side by side
+  const galSort = el("button", "pm-pop mk-sort");
+  galSort.type = "button";
+  galSort.setAttribute("aria-haspopup", "menu");
+  galSort.setAttribute("aria-expanded", "false");
+  const galSortNow = el("b");
+  const galSortShow = () => {
+    galSortNow.textContent = t((GAL_SORTS.find(([v]) => v === gComm.sort) || GAL_SORTS[0])[1]);
+    galSort.setAttribute("aria-label", t("Sort") + ": " + galSortNow.textContent);
+  };
+  galSort.append(galSortNow, svg(CHEV, 10, 1.8));
+  galSort.onclick = (e) => {
+    e.stopPropagation();
+    openProtoMenu(galSort, GAL_SORTS.map(([v, name]) => ({ v, name, note: "" })), gComm.sort, (v) => {
+      if (v === gComm.sort) return;
+      gComm.sort = v;
+      askGallery(0);
+    }, "Sort", "pm-sortmenu", "right");
+  };
+  // galShare is Share… in the gallery's head: a menu of the user's own
+  // groups, each one's share sheet (shareSheet) as its menu's Share…
+  // opens it; hidden when there is none (one magpie found is changed
+  // first to be shared)
+  const galShare = el("button", "pm-pop rt-gal-share", t("Share…"));
+  galShare.type = "button";
+  galShare.setAttribute("aria-haspopup", "menu");
+  galShare.setAttribute("aria-expanded", "false");
+  const shareable = () => (groups?.groups || []).filter((g) => !g.auto && !g.hidden);
+  // galShareShow: Share… there only while the user has a group to share
+  function galShareShow() {
+    galShare.textContent = t("Share…");
+    galShare.hidden = !shareable().length;
+  }
+  galShare.onclick = (e) => {
+    e.stopPropagation();
+    const mine = shareable();
+    openProtoMenu(galShare, mine.map((g) => {
+      return { v: g.id, name: g.name, literalName: true, note: groups?.links?.[g.id] ? t("Shared") : "" };
+    }), null, (id) => {
+      const g = mine.find((x) => x.id === id);
+      if (g) shareSheet(g);
+    }, "Share", "rt-sharemenu", "right");
+  };
   window.routingGalleryHome = (main) => {
     const to = main?.querySelector("#rtGallery") || $("#rtGallery");
     if (to && galSec.parentElement !== to) to.append(galSec);
@@ -9785,6 +9909,12 @@ function routingPage(part) {
   if ($("#rtGallery")) byWidth($("#rtGallery"), { max520: (w) => w <= 520 });
   // opened: the list read again when it is a minute old, kept on the page
   // meanwhile; a group still open stays open
+  // galAgain: a group shared or taken down here is in the gallery, or
+  // gone from it, at once when it is open, else when it is next opened
+  function galAgain() {
+    gComm.at = 0;
+    if (view === "gallery" && !galShown) askGallery(0);
+  }
   window.routingGalleryOpen = () => {
     renderGallery();
     if (!gComm.busy && (!gComm.list || Date.now() - gComm.at > 60e3)) return askGallery(0);
@@ -9846,9 +9976,9 @@ function routingPage(part) {
     if (galShown) return replaceKeeping(galBody, galDetail(galShown));
     galUp.lastChild.textContent = t("Routing groups"); // in the language now
     // the search first, as the groups page's filter; the page's title names it
-    if (!galHead.firstChild) galHead.append(galUp, galQ, el("span", "grow"));
-    galHead.querySelector(".segs")?.remove();
-    galHead.append(galSort());
+    if (!galHead.firstChild) galHead.append(galUp, galQ, el("span", "grow"), galSort, galShare);
+    galSortShow();
+    galShareShow();
     const parts = [];
     const none = (s) => el("div", "note rt-gal-none", s);
     if (gComm.err && !gComm.list) parts.push(none(t("Couldn't reach usemagpie.ai: {error}", { error: gComm.err })));

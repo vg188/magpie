@@ -590,11 +590,17 @@ body.side-nav #nav button.can-fold[aria-expanded="true"] > .nav-fold { transform
 body.side-nav #prefs.can-fold[aria-expanded="true"] > .nav-fold { transform: rotate(-90deg); }
 body.side-nav #nav button.has-dot.can-fold::after { right: 28px; }
 @media (prefers-reduced-motion: reduce) { .nav-fold { transition: none !important; } }
-/* the Plugins group folds under its heading (pluginfold.js): the heading is
-   a button as wide as the sidebar, with a chevron after its word only while
-   the group is folded, and the group's pages away */
-body.side-nav #nav.pp-shut > button[data-grouped] { display: none; }
-body.side-nav #nav .nav-gl-fold { display: flex; align-items: center; gap: 2px; width: 100%; height: auto; padding: 0; margin: 0; border: 0; border-radius: 4px; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-align: left; white-space: nowrap; transition: color .15s ease; }
+/* each group folds under its heading (pluginfold.js): the heading's word is
+   a button, a chevron after it only while the group is folded, and the
+   group's pages are away, the open page's row kept. Work, Models, Insights
+   and Extend fold while the pages are in their home order (navorder.js
+   puts .nav-own on, the headings away, for the reader's own) */
+:root[data-nav-shut~="plugins"] body.side-nav #nav > button[data-grouped]:not(.on),
+:root[data-nav-shut~="work"] body.side-nav #nav:not(.nav-own) > :is(button[data-gl="work"], button[data-gl="work"] + button[data-plugin-page]):not(.on),
+:root[data-nav-shut~="models"] body.side-nav #nav:not(.nav-own) > :is(button[data-gl="models"], button[data-gl="models"] + button[data-plugin-page]):not(.on),
+:root[data-nav-shut~="insights"] body.side-nav #nav:not(.nav-own) > :is(button[data-gl="insights"], button[data-gl="insights"] + button[data-plugin-page]):not(.on),
+:root[data-nav-shut~="extend"] body.side-nav #nav:not(.nav-own) > :is(button[data-gl="extend"], button[data-gl="extend"] + button[data-plugin-page]):not(.on) { display: none; }
+body.side-nav #nav .nav-gl-fold { display: flex; align-items: center; gap: 2px; width: fit-content; max-width: 100%; height: auto; padding: 0; margin: 0; border: 0; border-radius: 4px; background: none; font: inherit; letter-spacing: inherit; color: inherit; text-align: left; white-space: nowrap; transition: color .15s ease; }
 body.side-nav #nav .nav-gl-fold:active { transform: none; }
 @media (hover: hover) and (pointer: fine) { body.side-nav #nav .nav-gl-fold:hover { color: var(--fg-2); } }
 .nav-gl-chev { display: flex; flex: none; opacity: 0; visibility: hidden; transition: opacity .15s ease, visibility 0s .15s; }
@@ -2555,6 +2561,11 @@ body.panel .profiles #save { height: 25px; } /* the field's: the line keeps its 
    line; a balance's name line too */
 .pq-sub.pq-line, .pq-sub.pq-bn { padding-right: 2px; }
 .pq-sub.err.pq-line > .pq-say { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+/* a notice whose words start its plan's sign-in (quotafix.js): underlined
+   as a link, the accent under the pointer */
+.pq-fix { cursor: pointer; text-decoration-line: underline; text-decoration-style: dotted; text-underline-offset: 2px; transition: color .15s ease; }
+.pq-fix[aria-disabled="true"] { cursor: default; text-decoration-line: none; }
+@media (hover: hover) and (pointer: fine) { .pq-fix:not([aria-disabled="true"]):hover { color: var(--accent); } }
 .pq-rings { grid-row: 1 / 3; grid-column: 2; display: flex; gap: 12px; }
 .pq-rings.many { gap: 7px; }
 /* past five rings (a model's own pools beside Gemini's and Claude's), a
@@ -3147,6 +3158,27 @@ body.window .ag-sk-icon { width: 22px; height: 22px; border-radius: 6px; }
   #view-providers .pv-ghead:not(:hover, :focus-within) .pv-gmore:not(.open) { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) { #view-providers .pv-ghead .fold svg { transition: none; } }
+/* the groups come first; the providers in no group a line below them
+   (chen on Discord). A group's grip, in the margin before its name, is
+   drawn as a row's is, with the pointer on the header (always on a touch
+   screen); held, the header stays under the pointer with its rows tucked
+   away, and a row can be taken into another group or onto a folded one's
+   header (pv-drop) */
+#view-providers #providers.pv-below { margin-top: 26px; }
+#view-providers .pv-ghead { position: relative; }
+#view-providers .pv-ggrip { position: absolute; left: -11px; top: 50%; width: 11px; height: 24px; margin-top: -12px; padding: 6.5px 2.5px; border: 0; border-radius: 4px; background: radial-gradient(circle, var(--muted) .9px, transparent 1.2px) 0 0 / 3px 3.75px content-box; background-origin: content-box; cursor: var(--grab); touch-action: none; transition: opacity .15s ease; }
+#view-providers .pv-ggrip:focus-visible { outline: 1.5px solid var(--fg-2); outline-offset: 0; }
+@media (hover: hover) and (pointer: fine) {
+  #view-providers .pv-ghead:not(:hover, .dragging) .pv-ggrip:not(:focus-visible) { opacity: 0; }
+}
+#view-providers.pv-picking .pv-ggrip { display: none; }
+#view-providers .pv-ghead.dragging { border-radius: 6px; background: var(--card); box-shadow: 0 0 0 6px var(--card), 0 0 0 7px var(--line), 0 8px 20px 4px rgba(20, 22, 30, .12); }
+#view-providers.pv-lifting, #view-providers.pv-lifting .pv-ggrip { cursor: var(--grabbing); user-select: none; -webkit-user-select: none; }
+#view-providers.pv-lifting .list { overflow: visible; }
+#view-providers.pv-lifting .list:not(:has(> :not(.dragging, [hidden]))) { border-color: transparent; background: none; }
+#view-providers.pv-lifting :is(#pvGroups > *, #providers, #offHead, #offProviders, .list > .row.provider) { transition: transform .2s cubic-bezier(.23, 1, .32, 1); }
+#view-providers .pv-ghead.pv-drop .fold { background: var(--pill); color: var(--muted); }
+#view-providers .pv-slot { min-height: 0; padding: 0; border: 0; box-sizing: border-box; background: none; box-shadow: none; pointer-events: none; }
 #view-providers .pv-sel .pv-move { flex: none; }
 @media (max-width: 520px) { #view-providers .pv-q { flex: 1 1 100%; } }
 /* the Models head folds the list away: the label, how many, then the chevron (the owner, 12-02: 带旋转的 icon 放在文字后面) */
@@ -4012,7 +4044,11 @@ body.window .ag-sk-icon { width: 22px; height: 22px; border-radius: 6px; }
    in the content box (a negative margin-end was sideways scroll in macOS
    15's WebKit: see .lib-head, #1236) */
 #view-providers .after-list { position: sticky; bottom: -8px; z-index: 2; margin: 0 0 -8px; padding: 14px 4px 12px; transition: opacity .18s ease, visibility 0s; }
-#view-providers .after-list::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--bar, 0px) - 12px) 0 -12px; pointer-events: none; background: var(--ground); -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px); mask-image: linear-gradient(to bottom, transparent, #000 12px); } /* the bar's room is out of the padding */
+#view-providers .after-list::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(var(--bar, 0px) - 12px) 0 -12px; pointer-events: none; -webkit-mask-image: linear-gradient(to bottom, transparent, #000 12px); mask-image: linear-gradient(to bottom, transparent, #000 12px); } /* the bar's room is out of the padding */
+/* the fade is there only while rows are under the stuck bar (app.js marks
+   it .over): at the list's end the bar is the label alone, with or without
+   a picture, never a band of its own (Antony Starr on Discord) */
+#view-providers .after-list.over::before { background: var(--ground); }
 /* stepping aside it fades, then goes; back, it is there at once, so the
    focus can go to it as the sheet closes */
 #view-providers .after-list.away { opacity: 0; visibility: hidden; transition: opacity .18s ease, visibility 0s .18s; }
@@ -4252,6 +4288,19 @@ body:not(.side-nav) #addSheet > .row-head.stuck::before { opacity: 1; box-shadow
 .proxy-advanced textarea.proxy-key:focus { border-color: var(--accent); }
 .proxy-hostkey { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-width: 0; }
 .proxy-hostkey .sub { min-width: 0; overflow-wrap: anywhere; font: var(--code-style, normal) var(--code-weight, 400) 11.5px/1.45 var(--code-font, var(--code)); font-stretch: var(--code-stretch, 100%); }
+/* a failover group's form: its proxies in the order they are tried, each
+   taken by its grip (drawn with the pointer on it) or Alt+arrows */
+.proxy-form .proxy-members { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; }
+.proxy-member { display: flex; align-items: center; gap: 10px; min-height: 32px; padding: 0 4px 0 10px; border-radius: 8px; cursor: var(--grab); user-select: none; -webkit-user-select: none; }
+.proxy-member .grip { flex: none; width: 6px; height: 11px; margin-right: -4px; background: radial-gradient(circle, var(--muted) .9px, transparent 1.2px) 0 0 / 3px 3.75px; opacity: 0; transition: opacity .15s ease; }
+.proxy-member:is(:hover, .dragging, :focus-visible) .grip { opacity: 1; }
+@media (hover: none) { .proxy-member .grip { opacity: 1; } }
+.proxy-member .ix { flex: none; min-width: 16px; font-size: 11.5px; color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; }
+.proxy-member .n { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.proxy-members.sorting .proxy-member { transition: transform .22s cubic-bezier(.23, 1, .32, 1); cursor: var(--grabbing); }
+.proxy-members .proxy-member.dragging { position: relative; z-index: 2; transition: none; background: var(--pop-bg); box-shadow: 0 6px 18px rgba(20, 22, 30, .12), 0 0 0 1px var(--line); }
+.proxy-form .proxy-group-add { flex: none; }
+@media (prefers-reduced-motion: reduce) { .proxy-members.sorting .proxy-member { transition: none; } }
 .editor :is(input.concurrency, input.queue-limit, input.queue-wait, input.first-token)[type] { width: 12em; max-width: 100%; }
 .editor input[type="number"] { -moz-appearance: textfield; }
 .editor input[type="number"]::-webkit-inner-spin-button, .editor input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }

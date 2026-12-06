@@ -85,7 +85,12 @@ Page suites run on separate Ubuntu 24.04 workers and install only their
 matrix browser, using the pinned Playwright dependency table rather than a
 moving Ubuntu image. Routing semantics and routing layout run as separate
 suites, preserving every test without putting a slow WebKit suite over one
-step's time budget. All matrix jobs remain required. Each runs one browser test file at a time; the source
+step's time budget. All matrix jobs remain required. The synchronized official browser regressions
+also cover sidebar group folds, provider grouping/drag and removal, linked Claude
+connection, saved-proxy failover, sign-in notices, gallery sorting, bulk Library
+sharing and the short allowance window. Both last-member first-token outcomes
+(eligible brief handover and no-eligible-alternative reconnect) run in the early
+backend and race checks. Each runs one browser test file at a time; the source
 commit is still the publisher's exact `source_ref`.
 Rule-mode verification connects mock vendors to actual HTTP gateway listeners,
 covering selected/default destinations, rejection, JSON and SSE, explicit unary

@@ -138,7 +138,7 @@ jobs:
         timeout-minutes: 15
         run: >-
           go test -p 2 -tags nogui -count=1 -timeout 10m ./internal/gateway
-          -run '^(TestLastOneSlow|TestGroupsLastMemberSlow|TestGroupSlowMemberAsksTheMemberLeftOut|TestProviderFirstToken|TestGroupWalkStopsAtItsBudget)'
+          -run '^(TestLastOneSlow|TestGroupsLastMemberSlow|TestGroupSlowMemberAsksTheMemberLeftOut|TestGroupSlowLastWithNobodyBriefIsAskedAgain|TestProviderFirstToken|TestGroupWalkStopsAtItsBudget)'
       - name: Config-shaped plugin model hook across repeated starts
         timeout-minutes: 10
         run: >-
@@ -275,7 +275,7 @@ jobs:
         run: >-
           go test -p 2 -race -tags nogui -count=1 -timeout 45m
           ./internal/provider ./internal/gateway ./internal/gui ./internal/cli ./internal/tui ./internal/update
-          -run '^(TestCustomRetry|TestPassErrors|TestForkBuild|TestGroupSlowMemberAsksTheMemberLeftOut$)'
+          -run '^(TestCustomRetry|TestPassErrors|TestForkBuild|TestGroupSlowMemberAsksTheMemberLeftOut$|TestGroupSlowLastWithNobodyBriefIsAskedAgain$)'
       - name: Listener startup and same-port rebind race checks
         timeout-minutes: 10
         run: >-
@@ -337,12 +337,19 @@ jobs:
           set -euo pipefail
           case "$UI_SUITE" in
             updates) files=(
+              internal/gui/tests/library-bring-in-give.test.cjs
+              internal/gui/tests/paseo-connect-claude.test.cjs
+              internal/gui/tests/proxy-failover-group.test.cjs
+              internal/gui/tests/sidebar-groups-fold.test.cjs
               internal/gui/tests/settings-update-source.test.cjs
               internal/gui/tests/whats-new.test.cjs
               internal/gui/tests/whats-new-switch.test.cjs
               internal/gui/tests/update-mirror.test.cjs
             ) ;;
             policy) files=(
+              internal/gui/tests/provider-groups-drag.test.cjs
+              internal/gui/tests/provider-remove-menu.test.cjs
+              internal/gui/tests/quota-signin-notice.test.cjs
               internal/gui/tests/account-disabled.test.cjs
               internal/gui/tests/account-remove-in-use.test.cjs
               internal/gui/tests/budget.test.cjs
@@ -360,6 +367,7 @@ jobs:
               internal/gui/tests/provider-detect-draft.test.cjs
             ) ;;
             routing) files=(
+              internal/gui/tests/gallery-sort-share.test.cjs
               internal/gui/tests/routing-live-numbers-only.test.cjs
               internal/gui/tests/routing-past-sixty.test.cjs
               internal/gui/tests/gallery-skeleton.test.cjs
@@ -388,6 +396,7 @@ jobs:
               internal/gui/tests/routing-rules-line.test.cjs
             ) ;;
             routing-layout) files=(
+              internal/gui/tests/routing-pace-short.test.cjs
               internal/gui/tests/routing-group-mask-name.test.cjs
               internal/gui/tests/routing-group-tokens.test.cjs
               internal/gui/tests/routing-saved-currency.test.cjs
@@ -413,6 +422,7 @@ jobs:
               internal/gui/tests/menu-input-scroll.test.cjs
             ) ;;
             upstream) files=(
+              internal/gui/tests/chat-page-model.test.cjs
               internal/gui/tests/wallpaper-ground.test.cjs
               internal/gui/tests/find-here.test.cjs
               internal/gui/tests/library-some-agents.test.cjs
